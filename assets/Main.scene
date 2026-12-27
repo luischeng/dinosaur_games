@@ -1,0 +1,51 @@
+[
+  {
+    "__type__": "cc.SceneAsset",
+    "_name": "Main",
+    "scene": {
+      "__id__": 1
+    }
+  },
+  {
+    "__type__": "cc.Scene",
+    "_name": "Main",
+    "_children": [
+      {
+        "__id__": 2
+      }
+    ],
+    "_globals": {
+      "__id__": 4
+    },
+    "_id": "32aa9275-8495-4b38-ad81-ea263f5ec70a",
+    "_active": true,
+    "_autoReleaseAssets": false
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "Echo",
+    "_parent": {
+      "__id__": 1
+    },
+    "_children": [],
+    "_active": true,
+    "_layer": 33554432,
+    "_components": [
+      {
+        "__id__": 3
+      }
+    ],
+    "_id": "EchoCanvasRoot"
+  },
+  {
+    "__type__": "351e3aMIp9G7oGpOM9m2CWL",
+    "node": {
+      "__id__": 2
+    },
+    "_enabled": true,
+    "_id": "EchoController"
+  },
+  {
+    "__type__": "cc.SceneGlobals"
+  }
+]
