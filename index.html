@@ -26,7 +26,7 @@ button:active{transform:translateY(2px);box-shadow:0 2px 0 #b77832}
 <body><div id="app">
 <header><div class="brand">🦖 恐龙国大冒险 <small>PLAYABLE PROTOTYPE · LEVEL 01—04</small></div><div id="hud"><span class="pill" id="level">序章 · 破壳广场</span><span class="pill" id="health">♥ ♥ ♥</span><span class="pill" id="objective">击败埋伏的机器人</span></div></header>
 <main><div id="stage"><canvas id="game" width="960" height="540"></canvas><div id="overlay"><div class="panel"><div class="eyebrow">第一季 · 可玩样片</div><h1>一封来自恐龙国的信</h1><p>一封会追着你飞的信，带你穿过传送门。找到树林里最后一颗蛋，和刚孵化的伙伴一起，阻止机械兵团抓走恐龙。</p><p>操作：<span class="key">A</span><span class="key">D</span> 移动　<span class="key">Space</span> 跳跃　<span class="key">J</span> 攻击　<span class="key">K</span> 闪避</p><button id="start">打开信件，开始冒险</button></div></div>
-<div id="touch"><div class="pad"><button data-key="a">◀</button><button data-key="d">▶</button></div><div class="pad"><button data-key="space">跳</button><button data-key="j">打</button><button data-key="k">闪</button></div></div></div></main>
+<div id="touch"><div class="pad"><button data-key="a">◀</button><button data-key="d">▶</button></div><div class="pad"><button data-key="space">跳</button><button data-key="j">打</button><button data-key="k">闪</button><button data-key="e">互动</button></div></div></div></main>
 <div id="bottom"><span>方向键 / A D 移动</span><span><b class="key">J</b> 攻击　<b class="key">K</b> 闪避</span><span>击败敌人，完成本关目标</span></div></div>
 <script>
 const c=document.querySelector('canvas'),ctx=c.getContext('2d'),overlay=document.querySelector('#overlay');
@@ -40,7 +40,7 @@ const stages=[
 function say(t){message=t;messageT=150}
 function setup(n){scene=n;const s=stages[n];player.x=90;player.y=390;player.vx=0;player.vy=0;player.hp=3;player.ground=true;player.atk=0;player.dodge=0;enemies=[];stageDone=false;crane=false;egg=false;car=false;
  if(n<3){s.enemy.forEach((name,i)=>enemies.push({x:570+i*115,y:s.ground-52,hp:n===2&&i===2?5:3,max:n===2&&i===2?5:3,name,cd:50+i*28,boss:n===2&&i===2}));}
- else{enemies.push({x:720,y:365,hp:9,max:9,name:'彈簧袋鼠龍',cd:45,boss:true});props=[{x:520,y:370,w:80,h:80,type:'ledge'},{x:380,y:295,w:85,h:14,type:'ledge'},{x:250,y:220,w:90,h:14,type:'ledge'},{x:510,y:175,w:110,h:16,type:'crane'},{x:835,y:412,w:90,h:28,type:'car'}];}
+ else{enemies.push({x:720,y:365,hp:9,max:9,name:'弹簧袋鼠龙',cd:45,boss:true});props=[{x:520,y:370,w:80,h:80,type:'ledge'},{x:380,y:295,w:85,h:14,type:'ledge'},{x:250,y:220,w:90,h:14,type:'ledge'},{x:510,y:175,w:110,h:16,type:'crane'},{x:835,y:412,w:90,h:28,type:'car'}];}
  document.querySelector('#level').textContent=s.name;document.querySelector('#objective').textContent=s.goal;document.querySelector('#health').textContent='♥ ♥ ♥';say(s.desc);
 }
 function start(){overlay.style.display='none';started=true;setup(0)}
@@ -78,7 +78,7 @@ function update(){if(!started||paused)return;frame++;let left=keys.a||keys.Arrow
  if(keys.k&&player.dodge===0){player.dodge=16;player.vx=player.face*9}
  player.x=Math.max(25,Math.min(930,player.x+player.vx));player.y+=player.vy;player.vy+=.48;
  let floor=stages[scene].ground;
- if(scene===3&&!player.ground){for(const p of props){if(p.type==='ledge'&&player.x>p.x-10&&player.x<p.x+p.w+10&&player.y+5>=p.y&&player.y+5<=p.y+20&&player.vy>=0){floor=p.y;break}}}
+ if(scene===3){for(const p of props){if(p.type==='ledge'&&player.x>p.x-10&&player.x<p.x+p.w+10&&player.vy>=0&&player.y>=p.y-12&&player.y<=p.y+22){floor=Math.min(floor,p.y)}}}
  if(player.y>=floor){player.y=floor;player.vy=0;player.ground=true}else player.ground=false;
  if(player.atk>0)player.atk--;if(player.dodge>0)player.dodge--;
  enemies.forEach(e=>{e.cd--;if(e.cd<=0&&Math.abs(e.x-player.x)<340){if(player.dodge===0&&Math.abs(e.x-player.x)<90){player.hp--;document.querySelector('#health').textContent='♥ '.repeat(Math.max(0,player.hp));say('被击中了！注意敌人的动作预警。');if(player.hp<=0){say('伙伴把你拉到安全处，重新振作！');player.hp=3;document.querySelector('#health').textContent='♥ ♥ ♥'} }else if(scene===1){props.push({x:e.x-25,y:floor-12,w:18,h:18,type:'pea'});setTimeout(()=>{props=props.filter(p=>p.type!=='pea')},500)}e.cd=90+Math.random()*40}});
