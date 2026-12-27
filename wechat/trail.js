@@ -65,7 +65,7 @@ function createTrail(g    , read                   , write                      
    if(!audio||!unlocked)return
    audio(muted||paused||['lost','won','crane','choose'].includes(s.step)?'off':s.step==='fight'?'battle':'valley')
  }
- const cues                      ={won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
+ const cues                      ={seal:'climb',opening:'paper',letter1:'paper',letter2:'paper',portal:'hatch',won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
  let aim=0
  let sparks                                                    =[]
  const save=()=>{try{write(key,JSON.stringify(s));error=false}catch{error=true}}
@@ -146,6 +146,8 @@ function createTrail(g    , read                   , write                      
  function tick(dt       ){
    if(paused||confirming)return
    dt=Math.min(.08,Math.max(0,dt));t+=dt;time+=dt;flash-=dt
+   if(s.step==='opening'&&time>=1.12)go('letter0')
+   if(s.step==='portal'&&time>=1.25)go('gate')
    if(s.step==='fall'&&time>=1&&time-dt<1)sound('crash')
    if(s.step==='fall'&&time>=3){climb=0;go('climb')}
    if(s.step==='lower'&&time>=2)go(s.team.length<3?'choose':'lift')
@@ -577,36 +579,123 @@ function createTrail(g    , read                   , write                      
    pad(705,49,'dodge','闪避',warn?'#ff816a':'#5cdefc',dodge,2)
    pad(849,56,'skill',['咬击','横扫','突进','尾锤'][lead],gold,skill,4)
  }
+ const pages=[
+   ['收到这封信的朋友，你好！','你那边的天上，也挂着两个月亮吗？','我们住在另一个时空的恐龙国。','昨晚，机械兵团把我们的邻居带走了。','他们逼大家穿上战甲，从此只能听命令。'],
+   ['今天，广场上贴出了一张征召名单。','我踮起脚，才看到第三行。','是我的名字。','可是……我想当面包师呀。','明早要烤的脚印面包，面团我都揉好了。'],
+   ['嘘，巡逻队又来了。我们得快点写。','我们想自己决定长大后做什么。','也想让被抓走的邻居回家。','你愿意来帮帮我们吗？','信纸下面藏着一扇门。记住那枚三趾脚印！']
+ ]
+ function prologue(p       ){
+   const sky=g.createLinearGradient(0,0,0,540)
+   sky.addColorStop(0,'#204888');sky.addColorStop(.55,'#749ccc');sky.addColorStop(1,'#ffca98')
+   g.fillStyle=sky;g.fillRect(0,0,960,540)
+   dot(770,176,73,73,'#fff2b622');dot(770,176,55,55,'#fff0c2')
+   for(let i=0;i<56;i++)dot((i*157+t*3)%960,i*73%330,1.6,1.6,'#ffffff99')
+   for(let i=0;i<12;i++){
+     const x=(i*223+t*13)%1220-144,y=180+i*67%240
+     dot(x,y,110,13,'#fff6ea39');dot(x-22,y-13,51,23,'#fff6ea30')
+   }
+   for(let i=0;i<22;i++){
+     const x=i*46,h=36+(i*51)%89
+     box(x,540-h,46,h,'#243658')
+     for(let j=0;j<4;j++)box(x+8+16*(j%2),550-h+20*Math.floor(j/2),8,11,'#ffd89199')
+   }
+   const clamp=(x       )=>Math.min(1,Math.max(0,x))
+   const ease=(x       )=>clamp(x)**2*(3-2*clamp(x))
+   if(p==='mail'||p==='seal'||p==='opening'){
+     const flight=p==='mail'?ease(time/3.6):1
+     const open=p==='opening'?ease(time/.75):0
+     const catchUp=p==='mail'?0:p==='seal'?ease(time/.55):1
+     const x=480+sin(flight*2*Math.PI)*310
+     const y=195+95*flight+sin(t*3)*7+catchUp*14
+     if(p==='mail'){
+       txt('恐龙国大冒险',480,88,55,gold,9)
+       txt('序章   ·   天上掉下来一封信',480,148,23,cream,5)
+     }
+     g.save();g.translate(x,y);g.rotate((1-flight)*sin(time*4)*.65)
+     const size=.12+.43*flight+.45*catchUp
+     g.scale(size,size)
+     box(-203,-97,406,216,'#64423c',14)
+     box(-203,-106,406,215,'#e9b86c',14,4)
+     if(open>.5)poly('#f6cf8e',[-201,-104,0,22-252*open,201,-104],3)
+     box(-184,-90-134*open,368,177,cream,6)
+     poly('#ffe5b2',[-201,-100,0,39,201,-100,201,104,-201,104],3)
+     poly('#ffda96',[-200,105,0,-16,200,105],3)
+     if(open<=.5)poly('#fff0c8',[-201,-104,0,22-252*open,201,-104],3)
+     if(open<.8){
+       g.save();g.translate(0,12+115*open);g.rotate(open*2);g.globalAlpha=1-open
+       dot(0,3,44,44,'#8d2c27',3);dot(0,-1,39,39,'#e34930')
+       dot(0,9,16,13,cream)
+       for(let i=-1;i<=1;i++)dot(i*16,-14+Math.abs(i)*6,6,11,cream,0,i*.48)
+       g.restore()
+     }
+     g.restore()
+     if(p==='mail'){
+       if(time<3.6)txt(time<1.8?'咦？那封信怎么往我这儿飞？':'我往左躲，它往左拐。往右躲……它也跟着拐！',480,455,25,cream,5)
+       else btn('伸手接住它',480,463,256,()=>go('seal'))
+       zone(x,y,258,148,()=>go('seal'))
+       if(time<3.6)zone(480,463,760,86,()=>go('seal'))
+     }else if(p==='seal'){
+       txt('信封上有一枚三趾脚印。',480,115,27,cream,5)
+       if(time>.5){
+         txt('轻点火漆，拆开信封',480,466,25,gold,5)
+         zone(480,317,154,130,()=>go('opening'))
+         zone(480,464,288,70,()=>go('opening'))
+       }
+     }
+     return
+   }
+   const page=p==='portal'?2:Number(p.slice(-1))
+   const lines=pages[page]
+   const unfold=page===0?ease(time/.52):1
+   const total=lines.join('').length+12
+   let count=p==='portal'?total:Math.floor(Math.max(0,time-(page===0?.52:0))*11)
+   const ready=count>=total
+   g.save();g.translate(480,254);g.scale(.9+.1*unfold,.12+.88*unfold)
+   box(-329,-211,658,430,'#ad7049',18,4)
+   box(-329,-218,658,430,cream,18,3)
+   box(-313,-202,626,397,'#fff9df',10,1)
+   txt(['来自另一个时空','第三行','写在纸边的话'][page],0,-165,29,'#924121')
+   txt((page+1)+' / 3',252,-165,18,'#985531')
+   for(let i=0;i<lines.length;i++){
+     const y=-112+i*46
+     box(-279,y+20,558,1,'#caac7666')
+     g.textAlign='left';g.textBaseline='middle';g.font=(page===1?'bold ':'')+'24px sans-serif'
+     g.fillStyle=['#21435a','#925034','#226052'][page]
+     g.fillText(lines[i].slice(0,Math.max(0,count)),-268,y)
+     count-=lines[i].length+3
+   }
+   if(ready)txt(['恐龙国的居民们','一个明早想去烤面包的小恐龙','大家一起按下了爪印'][page],127,129,19,'#985531')
+   g.restore()
+   if(page===2&&ready){
+     const radius=39+sin(t*4)*3
+     dot(480,440,radius+8,radius+8,'#46fbe990')
+     dot(480,440,radius,radius,'#075769',3)
+     burst(480,440,24,'#b1fff2')
+     const drift=(t*.6)%1
+     dot(480+drift*133,440-90*drift,14,6,'#89c632',1,-drift*5)
+     txt('点亮圆圈，去恐龙国',480,510,22,cream,5)
+     if(p==='portal'){
+       const r=44+810*ease(time/1.15)
+       dot(480,440,r,r,'#57ffedac')
+       dot(480,440,r*.83,r*.83,'#104064')
+       for(let i=0;i<24;i++)burst(480+Math.cos(i+time)*r*.9,440+sin(i+time)*r*.9,9,cream)
+     }else zone(480,462,260,144,()=>go('portal'))
+   }else{
+     txt(ready?'轻点翻页  ›':'轻点显示整页',480,505,21,cream,4)
+     zone(480,270,720,532,()=>{if(!ready)time=20;else go('letter'+(page+1))})
+   }
+ }
  function draw(){
    if(art.background)g=art.background
    buttons=[];g.lineJoin='round'
    const p=s.step,l=s.level
+   const intro=['mail','seal','opening','letter0','letter1','letter2','portal'].includes(p)
+   if(!intro)backdrop(l)
    backdrop(l)
    const line=(v       )=>{box(55,33,699,59,ink,18);txt(v,404,63,22)}
    const next=(v       ,fn         )=>btn(v,480,463,296,fn)
-   if(p==='mail'){
-     if(!art.map0)for(let i=0;i<9;i++)dot(i*125,521,128,83,'#197564')
-     for(const x of [150,806])dot(x,433,124,20,'#16384655')
-     dragon(0,149,427,1.49);dragon(1,813,425,1.37,-1)
-     if(!art.map0){leaves(0,555,1.22);leaves(955,548,-1.18)}
-     g.save();g.translate(480,97);g.rotate(-.045)
-     const title='恐龙国大冒险'
-     txt(title,0,9,77,'#bc4b26',17)
-     txt(title,0,0,77,'#ffdb5e',11)
-     txt(title,0,-3,77,'#fff2a4')
-     g.restore()
-     g.save();g.translate(480,294+sin(t*2)*5);g.rotate(.026)
-     box(-193,-104,386,216,'#a55b38',18,5)
-     box(-193,-112,386,216,cream,18,4)
-     box(-66,-124,132,24,'#f3b441cc',4)
-     txt('来自恐龙国的信',0,-70,26,'#a34b2a')
-     ;['机械兵团要抓我去当兵。','可我想当面包师，面团都揉好了！','你愿意来帮我们吗？'].forEach((v,i)=>txt(v,0,-24+37*i,21,ink))
-     dot(155,76,27,27,'#da4830',3)
-     dot(155,82,10,8,cream)
-     for(let i=-1;i<2;i++)dot(155+i*10,67+Math.abs(i)*4,4,6,cream,0,i*.5)
-     g.restore()
-     next('接信，打开传送门',()=>go('gate'))
-   } else if(p==='gate'){
+   if(intro)prologue(p)
+   else if(p==='gate'){
      box(0,0,960,540,'#152a56aa')
      for(const x of [132,759])dot(x,135,43,43,cream)
      box(331,135,298,304,'#536778',80,6)
@@ -703,7 +792,7 @@ function createTrail(g    , read                   , write                      
        music();sound('tap')
      },muted?'#adc1cb':'#9df3cb',48)
    }
-   if(paused||p!=='fight'&&p!=='mail'){
+   if(paused||p!=='fight'&&!intro){
      btn('重新开始',paused?480:132,paused?440:137,paused?236:160,()=>{
        confirming=true;resetFailed=false;buttons=[];move=0
      },cream,52)

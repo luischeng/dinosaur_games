@@ -22,6 +22,6 @@ for(const step of ['camp','fight','won','climb','choose','fall','lost']){
  assert.equal(store['echo-muted'],'1')
  const reopened=boot()
  reopened.draw();reopened.press(480,463)
- assert.equal(JSON.parse(store[key]).step,'gate')
+ assert.equal(JSON.parse(store[key]).step,'seal')
 }
 console.log('Reset, cancel, failed write, mute and reopen OK')

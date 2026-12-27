@@ -10,7 +10,15 @@ for(let id=0;id<4;id++){
  function tap(x=480,y=463){game.press(x,y);game.release();game.draw()}
  function wait(n){for(let i=0;i<n;i++){game.tick(.05);game.draw()}}
  boot()
- for(let i=0;i<5;i++)tap()
+ tap()
+ for(let i=0;i<14;i++)game.tick(.05)
+ game.draw();tap(480,316)
+ for(let i=0;i<25;i++)game.tick(.05)
+ game.draw()
+ for(let i=0;i<6;i++)tap()
+ for(let i=0;i<27;i++)game.tick(.05)
+ game.draw()
+ for(let i=0;i<4;i++)tap()
  assert.equal(state().lead,id)
  Math.random=random
  for(let l=0;l<5;l++){
