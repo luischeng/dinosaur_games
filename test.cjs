@@ -12,9 +12,15 @@ for(let id=0;id<4;id++){
  function wait(n){for(let i=0;i<n;i++){game.tick(.05);game.draw()}}
  function cross(phase,end){
    assert.equal(state().step,phase)
+   const previous=state().obstacles
    boot()
+   if(phase==='hall'&&id===0){
+     wait(46)
+     assert.equal(state().obstacles.fist440,false)
+     boot()
+   }
    game.pause();wait(10);tap(480,260)
-   if(id===0){
+   if(id===0&&phase!=='hall'){
      labels.clear()
      if(phase==='trail'){
        const check=v=>{labels.clear();game.draw();assert(labels.has(v))}
@@ -26,15 +32,24 @@ for(let id=0;id<4;id++){
        game.press(152,463,7)
      }
      wait(54)
-     assert(labels.has(phase==='trail'?'碰到树干啦，靠近时点跳跃':'零件滚过来了！靠近再跳'))
+     assert(labels.has(phase==='trail'?'碰到树干啦，靠近时点跳跃':'踩到地雷！靠近再跳'))
    }
    for(let i=0;i<1800&&state().step===phase;i++){
      labels.clear();wait(1)
+     if(labels.has('闪避！'))tap(802,463)
      if(labels.has('跳！')){game.press(802,463,9);game.release(9)}
-     if(labels.has('停下！等探照灯移开')&&labels.has('前进中'))game.release(7)
+     if(labels.has('红灯！停下等绿灯')&&labels.has('前进中'))game.release(7)
      if(labels.has('前进')&&(labels.has('绿灯！现在通过')||labels.has('按住前进，松手停下')))game.press(152,463,7)
    }
    assert.equal(state().step,end)
+   const flags=state().obstacles
+   if(phase==='trail')assert.equal(flags.log440,id!==0)
+   if(phase==='hall'){
+     assert.equal(flags.fist440,id!==0)
+     assert.equal(Object.keys(flags).length,15)
+     assert.equal(Object.values(flags).filter(Boolean).length,id===0?13:15)
+   }
+   if(phase==='pursuit')assert.deepEqual(flags,previous)
  }
  boot()
  tap()
@@ -56,7 +71,7 @@ for(let id=0;id<4;id++){
    }
    tap()
    if(!l){
-     cross('trail','ambush')
+     cross('trail','entry');tap();cross('hall','ambush')
      tap()
    }
    assert.equal(state().step,'fight')
@@ -66,6 +81,9 @@ for(let id=0;id<4;id++){
      assert.equal(state().milestone,2)
      tap();wait(400);assert.equal(state().step,'lost');tap()
      boot();assert.equal(state().step,'farm');tap();boot();assert.equal(state().step,'rested');tap(340,464)
+     assert.equal(state().square,'scout')
+     for(let j=0;j<100&&state().step==='fight';j++){tap(849,465);wait(8)}
+     assert.equal(state().step,'reinforce');tap()
    }
    boot();game.pause();wait(300);tap(480,260)
    let warningFrames=0
@@ -123,4 +141,25 @@ for(let id=0;id<4;id++){
  assert.equal(state().cleared,4)
  assert.equal(state().relics,before.relics)
  console.log('OK',data)
+}
+
+// Waiting through the first usable green forfeits just that light, even after reload.
+{
+ let data=JSON.stringify({step:'trail',square:'trail',level:0,lead:1,team:[1],xp:[0,0,0,0],cleared:0})
+ const load=()=>create(ctx,()=>data,(_,v)=>data=v)
+ for(let run=0;run<2;run++){
+   const game=load()
+   const wait=n=>{for(let i=0;i<n;i++)game.tick(.05)}
+   game.draw();game.press(152,463,7);wait(42)
+   game.press(802,463,9);game.release(9);wait(34);game.release(7)
+   if(!run)wait(180)
+   for(let i=0;i<140;i++){
+     labels.clear();game.draw()
+     if(labels.has('绿灯！现在通过'))game.press(152,463,7)
+     wait(1)
+   }
+   const flags=JSON.parse(data).obstacles
+   assert.equal(flags.log440,true)
+   assert.equal(flags.light860,false)
+ }
 }
