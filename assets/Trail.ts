@@ -1,0 +1,326 @@
+type Save = {step:string, level:number, team:number[], lead:number, cleared:number, xp:number[], relics:number}
+type Enemy = {name:string, hp:number, max:number, x:number}
+const names=['霸王龙','梁龙','原角龙','甲龙']
+const colors=['#6dd671','#53cbd8','#ff9960','#c9a2ff']
+const levels=['破壳广场','豆豆农场','荒野公路','悬崖吊桥']
+const foes=[['机械兵','小机器人'],['豆子炸弹','射豆机','青小豆'],['恐龙战队','刺龙老大'],['弹簧袋鼠龙']]
+const tips=['机器人要交出龙蛋了！红区亮起时闪避。','先点豆子炸弹，趁它爆炸前击破！','刺龙正面有尖甲，躲过冲锋再放绝招。','它要把蛋送去机械部队！等袋鼠龙落地再反击。']
+const wins=['拦下了运蛋队！带这些蛋去找家人吧。','黑雾散去，青小豆送来了第二颗伙伴蛋。','刺龙战队恢复自由，把恐龙战车交给了你。','战车归队，弹药补满！获得两件进阶神器。']
+const key='echo-trail-v1'
+export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:string)=>void){
+ let s:Save={step:'mail',level:0,team:[],lead:0,cleared:0,xp:[0,0,0,0],relics:0}
+ let error=false
+ try {const old=JSON.parse(read(key)||'null'); if(old&&Array.isArray(old.team)&&old.xp&&levels[old.level])s=old}catch{error=true}
+ let t=0, time=0, paused=false, hp=100, enemy:Enemy[]=[], target=0, cycle=0, delay=0, weak=0, dodge=0, skill=0, support=0, strike=0, jump=0, hit=0, climb=0, move=0, px=160, hint='', flash=0, turn=0
+ let buttons:Array<[number,number,number,number,()=>void]>=[]
+ const save=()=>{try{write(key,JSON.stringify(s));error=false}catch{error=true}}
+ const go=(p:string)=>{s.step=p;time=0;buttons=[];move=0;paused=false;save()}
+ const msg=(v:string)=>{hint=v;flash=1.2}
+ function start(){
+   enemy=foes[s.level].map((name,i,a)=>{
+     const max=i===a.length-1?[155,210,310,515][s.level]:65
+     return {name,hp:max,max,x:770-(a.length-1-i)*148}
+   })
+   hp=100;px=165;cycle=3.5;delay=target=weak=dodge=skill=support=strike=jump=hit=turn=0
+   go('fight');msg('自动前进和攻击，点敌人切换目标')
+ }
+ function finish(){
+   if(s.cleared<=s.level){
+     s.cleared=s.level+1
+     s.team.forEach(id=>s.xp[id]+=2)
+     if(s.level===3)s.relics=2
+   }
+   go('won')
+ }
+ function recruit(id:number){
+   if(s.team.includes(id))return
+   s.team.push(id)
+   if(s.team.length===1)s.lead=id
+   go('born')
+ }
+ function damage(n:number,all=false){
+   const e=enemy[target]
+   if(!e)return
+   strike=.22
+   enemy.forEach(a=>{
+     if(a===e||all)a.hp-=Math.ceil(n*(weak>0?1.8:s.level===2?.55:1))
+   })
+   if(e.hp<=0&&e.name==='豆子炸弹'){enemy.forEach(a=>a.hp-=36);msg('连环爆炸！')}
+   enemy=enemy.filter(a=>a.hp>0)
+   target=Math.max(0,enemy.indexOf(e))
+   if(!enemy.length){
+     if(s.level===3)go('crane')
+     else if(s.level===1&&s.team.length<2)go('choose')
+     else finish()
+   }
+ }
+ function act(k:string){
+   if(paused||s.step!=='fight')return
+   if(k==='jump'&&jump<=0)jump=.68
+   if(k==='dodge'&&dodge<=0){dodge=2;msg('闪避！')}
+   if(k==='skill'&&skill<=0){
+     skill=4
+     if(s.lead===0&&cycle<=1){cycle=3;weak=1.3}
+     if(s.lead===3){dodge=2;if(cycle<=1)weak=1.3}
+     if(s.lead===2)px=enemy[target].x-100
+     msg(['咬击打断','长尾横扫','迅猛突进','尾锤格挡'][s.lead])
+     damage([34,28,43,33][s.lead],s.lead===1)
+   }
+   if(k==='help'&&s.team.length>1&&support<=0){support=7;msg('伙伴支援！');damage(42,true)}
+ }
+ function tick(dt:number){
+   if(paused)return
+   dt=Math.min(.08,Math.max(0,dt));t+=dt;time+=dt;flash-=dt
+   if(s.step==='fall'&&time>=3){climb=0;go('climb')}
+   if(s.step==='lower'&&time>=2)go(s.team.length<3?'choose':'lift')
+   if(s.step==='raising'&&time>=2)finish()
+   if(s.step!=='fight')return
+   delay-=dt;weak-=dt;dodge-=dt;skill-=dt;support-=dt;strike-=dt;jump-=dt;hit-=dt
+   const distance=enemy[target].x-px
+   px=Math.min(648,Math.max(86,px+dt*(move?move*290:Math.max(-215,Math.min(215,(distance-128)*7)))))
+   cycle-=dt
+   if(cycle<=0){
+     if(dodge>1.05||(jump>.12&&jump<.59&&s.level!==3))msg('漂亮！现在反击')
+     else {hp-=[24,26,29,34][s.level];hit=.3;msg('受伤了！红区亮起时闪避')}
+     if(hp<=0){go('lost');return}
+     turn++;weak=1.45;cycle=[3.9,3.35,3.1,2.85][s.level]
+   }
+   if(Math.abs(distance)<180&&delay<=0&&dodge<1.5){
+     delay=.78;damage(5+Math.floor(s.xp[s.lead]/3))
+   }
+ }
+ const ink='#143343',cream='#fff6d5',gold='#ffce53',sin=Math.sin
+ function path(fill:string,b=0){g.fillStyle=fill;g.fill();if(b){g.lineWidth=b;g.strokeStyle=ink;g.stroke()}}
+ function dot(x:number,y:number,w:number,h:number,c:string,b=0,r=0){g.beginPath();g.save();g.translate(x,y);g.rotate(r);g.scale(w,h);g.arc(0,0,1,0,Math.PI*2);g.restore();path(c,b)}
+ function box(x:number,y:number,w:number,h:number,c:string,r=0,b=0){
+   r=Math.min(w/2,h/2,r);g.beginPath();g.moveTo(x+r,y)
+   for(const [a,d,e,f] of [[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y],[x,y,x+w,y]])g.arcTo(a,d,e,f,r)
+   g.closePath();path(c,b)
+ }
+ function poly(c:string,p:number[],b=0){g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();path(c,b)}
+ function txt(v:string,x:number,y:number,n=22,c=cream,b=0){
+   g.font='bold '+n+'px sans-serif';g.textAlign='center';g.textBaseline='middle'
+   if(b){g.strokeStyle=ink;g.lineWidth=b;g.strokeText(v,x,y)}
+   g.fillStyle=c;g.fillText(v,x,y)
+ }
+ function btn(label:string,x:number,y:number,w:number,fn:()=>void,c=gold,h=60){
+   box(x-w/2,y-h/2+5,w,h,ink,20);box(x-w/2,y-h/2,w,h,c,20,3)
+   txt(label,x,y,22,ink);zone(x,y,w,h,fn)
+ }
+ function zone(x:number,y:number,w:number,h:number,fn:()=>void){buttons.push([x,y,w,h,fn])}
+ function egg(x:number,y:number,k=1,c='#24b798'){
+   dot(x,y,36*k,46*k,cream,4)
+   for(const [a,b,r] of [[-13,-19,10],[18,0,11],[-10,21,13]])dot(x+a*k,y+b*k,r*k,r*k,c)
+ }
+ function dragon(id:number,x:number,y:number,size=1,face=1){
+   g.save();g.translate(x,y);g.scale(size*face,size)
+   const c=colors[id]||'#eb8050',long=id===1,arm=id===3||id===4,ear=id===5
+   const bob=sin(t*5+x*.01)*3
+   if(ear)for(let i=0;i<4;i++)dot(0,-7-i*8,23,6,'#adcede',3)
+   for(const a of [-25,16])box(a-10,-35,32,ear?13:34,c,10,4)
+   g.translate(0,bob-(ear?15:0))
+   poly(c,[-18,-62,-68,-48,-108,-69,-88,-32,-23,-15],4)
+   if(arm)dot(-102,-63,18,18,'#7b81aa',4)
+   for(let i=0;i<5;i++)poly(arm?gold:'#268879',[-59+i*18,-52-i*5,-55+i*18,-(arm?101:79)-i*4,-30+i*18,-60],3)
+   dot(-6,-51,54,40,c,4);dot(4,-40,32,23,cream)
+   if(arm)dot(-19,-67,43,27,'#6e6ba5',4)
+   if(long)box(12,-143,34,103,c,17,4)
+   g.translate(0,long?-58:0)
+   if(ear)for(const a of [7,35])dot(a,-129,13,38,c,4,-.3)
+   if(id===2)dot(13,-88,32,44,'#eb6748',4)
+   box(6,-116,80,66,c,25,4)
+   if(id===2)poly(cream,[57,-111,78,-139,75,-108],3)
+   dot(33,-91,14,17,'white',3);dot(37,-90,8,12,ink);dot(39,-96,3,4,'white')
+   dot(72,-87,3,4,ink);box(49,-71,36,5,ink,2)
+   poly('white',[56,-71,62,-61,68,-71]);dot(21,-71,9,4,'#ff9979')
+   g.restore()
+ }
+ function robot(x:number,y:number,pea:boolean,bomb:boolean){
+   const c=pea?'#a5db50':'#ffad47'
+   dot(x,y-14,35,14,ink)
+   box(x-4,y-117,8,34,ink);dot(x,y-119,10,10,'#ff6064',3)
+   box(x-49,y-100,98,82,c,bomb?40:20,5)
+   box(x-42,y-85,75,37,ink,16)
+   for(const i of [-22,12])dot(x+i,y-66,6,11,'#ff6267')
+   if(pea&&!bomb)box(x-80,y-55,45,29,c,8,4)
+   if(!pea)for(const a of [-53,53])box(x+a-12,y-60,24,35,'#a2b9cf',8,4)
+ }
+ function car(x:number,y:number){
+   box(x-55,y-77,96,57,'#7fdce3',16,4);box(x-81,y-53,162,42,'#ff8741',13,5)
+   for(const a of [-48,48]){dot(x+a,y-15,23,23,ink);dot(x+a,y-15,11,11,gold)}
+   poly(gold,[x-12,y-50,x+15,y-50,x-1,y-36,x+12,y-36,x-12,y-17,x-4,y-33,x-17,y-33])
+ }
+ function backdrop(l:number){
+   const sky=g.createLinearGradient(0,0,0,420)
+   sky.addColorStop(0,['#38bce3','#60cbec','#ff8a60','#6c78bc'][l]);sky.addColorStop(1,'#fff3bb')
+   g.fillStyle=sky;g.fillRect(0,0,960,540)
+   dot(732,134,61,61,'#fff6c0')
+   for(let i=0;i<6;i++){
+     const x=(i*223+t*7)%1180-120,y=107+i%3*42
+     dot(x,y,85,15,'#ffffff88');dot(x-14,y-13,43,20,'#ffffff88')
+   }
+   for(let i=0;i<9;i++){
+     const x=i*145-80,y=145+sin(i*7)*64
+     poly(['#5bafae','#6db49b','#d26850','#8682a3'][l],[x-160,400,x,y,x+55,y+15,x+160,400])
+     poly('#ffffff32',[x,y,x+55,y+15,x+160,400,x+34,316])
+   }
+   if(l===0){
+     for(const x of [350,610])box(x-26,194,52,192,'#f2bd75',9,4)
+     box(304,149,352,53,'#ac6042',18,5);txt('破 壳 广 场',480,174,25)
+     for(let i=0;i<9;i++)poly(i%2?gold:'#ff7063',[310+i*39,203,340+i*39,203,325+i*39,225])
+   }
+   if(l===1){box(334,234,240,140,'#d85d44',3,4);poly('#823d46',[298,246,454,138,610,246],5);box(423,267,65,110,cream)}
+   if(l<2)for(let i=0;i<23;i++){
+     const x=i*47
+     dot(x,352,66,47+24*sin(i),'#318b64');dot(x,346,45,26,'#78be4f');dot(x,337,6,6,gold)
+   }
+   box(0,374,960,166,['#dfaa69','#c69757','#566071','#786278'][l])
+   box(0,374,960,12,l<2?'#ace45a':'#ffcf86')
+   for(let i=0;i<12;i++)box(i*94-23,410+i%2*11,54,7,l===2?cream:'#ffffff39',3)
+ }
+ function crane(y:number,vehicle=false){
+   box(794,126,36,251,gold,4,4);box(455,107,400,28,gold,6,4)
+   for(let i=0;i<11;i++)poly(ink,[460+i*35,110,477+i*35,110,491+i*35,132,474+i*35,132])
+   box(495,133,6,y-133,ink);dot(498,y,11,11,gold,4)
+   if(vehicle)car(498,y+75);else egg(498,y+38,.8)
+ }
+ function battle(){
+   const l=s.level,warn=cycle<=1,hop=Math.max(0,Math.min(1,1-cycle)),lead=s.lead
+   if(l===3)crane(170)
+   if(l===2)car(860,372)
+   if(!l)for(let i=0;i<3;i++)egg(864+33*i,352,.45)
+   box(40,29,258,63,ink,18);txt(names[lead]+'   Lv.'+(s.xp[lead]+1),165,50,20)
+   box(56,68,225,12,'#506172',6);box(56,68,hp*2.25,12,'#72ea9a',6)
+   txt('0'+(l+1)+'   '+levels[l],480,60,27,cream,6)
+   btn('Ⅱ',704,60,75,pause,cream,52)
+   if(warn){box(px-93,365,186,35,'#f53049cc',12,3)}
+   enemy.forEach((e,i)=>{
+     let x=e.x,y=377
+     if(i===turn%enemy.length&&warn){
+       if(l===1)dot(x+(px-x)*hop,319-sin(hop*Math.PI)*119,19,19,'#bdf859',4)
+       else {x+=(px-x)*hop**4;if(l===3)y-=sin(hop*Math.PI)*124}
+     }
+     dot(e.x,382,65,11,'#18374945')
+     if(l<2)robot(x,y,l===1,e.name==='豆子炸弹')
+     else dragon(l+2,x,y,e.name==='恐龙战队'?.77:1,-1)
+     txt(e.name,e.x,l===3?162:211,20,i===target?gold:cream,5)
+     const by=l===3?179:226
+     box(e.x-54,by,108,12,ink,5);box(e.x-51,by+3,102*e.hp/e.max,6,'#ff6863',3)
+     if(i===target)poly(gold,[e.x-10,by+16,e.x+10,by+16,e.x,by+28],2)
+     zone(e.x,290,146,200,()=>{target=i;move=0})
+   })
+   const x=px-(dodge>1.05?64:0)+(strike>0?28:0),y=377-(jump>0?108*sin(jump*Math.PI/.68):0)
+   dot(px,383,70,10,'#14334355');dragon(lead,x,y,.91)
+   if(warn)txt('闪避！',px,397,22,cream,4)
+   if(strike>0)txt('✦',x+95,y-76,53,gold,4)
+   if(support>6)dragon(s.team.find(id=>id!==lead)!,x-96,y-12,.63)
+   if(hit>0)box(0,0,960,540,'#ff212126')
+   txt(warn?'红区！快闪避':weak>0?'弱点暴露，快放绝招！':flash>0?hint:['机械冲锋','豆弹抛射','尖刺冲锋','弹簧重落'][l]+'  ·  '+Math.ceil(cycle)+' 秒',480,119,25,warn?'#ffbabe':cream,6)
+   btn('◀',80,465,72,()=>move=-1,cream,73);btn('▶',163,465,72,()=>move=1,cream,73)
+   if(s.team.length>1)btn(support>0?Math.ceil(support)+'s':'支援',271,465,114,()=>act('help'),'#97e9b4',73)
+   btn('跳跃',570,465,114,()=>act('jump'),cream,73)
+   btn(dodge>0?Math.ceil(dodge)+'s':'闪避',705,465,129,()=>act('dodge'),warn?'#ff8977':'#7fe1fa',73)
+   btn(skill>0?Math.ceil(skill)+'s':'绝招',849,465,134,()=>act('skill'),gold,82)
+ }
+ function draw(){
+   buttons=[];g.lineJoin='round'
+   const p=s.step,l=s.level
+   backdrop(l)
+   const line=(v:string)=>{box(55,33,699,59,ink,18);txt(v,404,63,22)}
+   const next=(v:string,fn:()=>void)=>btn(v,480,463,296,fn)
+   if(p==='mail'){
+     dragon(0,114,384,1.1);dragon(1,846,384,1.1,-1)
+     box(215,60,530,337,cream,28,6)
+     txt('恐龙国大冒险',480,115,51,'#147866')
+     txt('一 封 来 自 异 时 空 的 信',480,170,20,'#bc6346')
+     ;['机械兵团要抓我去当兵。','可我想当面包师，面团都揉好了！','你愿意来帮我们吗？'].forEach((v,i)=>txt(v,480,231+39*i,24,ink))
+     txt('—— 破壳广场的小恐龙',537,358,19,'#b46b48')
+     next('接信，打开传送门',()=>go('gate'))
+   } else if(p==='gate'){
+     box(0,0,960,540,'#152a56aa')
+     for(const x of [132,759])dot(x,135,43,43,cream)
+     box(331,135,298,304,'#536778',80,6)
+     for(const a of [-1,0,1])dot(480+52*a,230+22*Math.abs(a),19,39,'#81ffe0',4,a*.43)
+     dot(480,321,55,46,'#81ffe0',4)
+     line('两个月亮！岩壁上的三趾脚印和信封上一样。')
+     zone(480,300,300,310,()=>go('egg'));next('按下脚印，走进密道',()=>go('egg'))
+   } else if(p==='egg'||p==='knock'){
+     line('广场的孵化器都空了……树根下还有一颗蛋！')
+     box(367,343,226,52,ink,22);egg(480+sin(t*12)*6,279,1.6)
+     const tap=()=>p==='egg'?go('knock'):recruit(Math.floor(Math.random()*4))
+     zone(480,298,205,196,tap);next(p==='egg'?'轻敲蛋壳':'咚！再敲一下',tap)
+   } else if(p==='choose'){
+     line(l===1?wins[1]:'龙蛋安全落地！用孵化器迎接第三只伙伴。')
+     const ids=names.map((_,i)=>i).filter(i=>!s.team.includes(i))
+     ids.forEach((id,i)=>{
+       const x=480+(i-(ids.length-1)/2)*272
+       egg(x,316,1.3,colors[id]);btn('孵化'+names[id],x,461,216,()=>recruit(id))
+     })
+   } else if(p==='born'){
+     const id=s.team[s.team.length-1]
+     line(names[id]+' 破壳啦！队伍里有 '+s.team.length+' 只恐龙了。')
+     dragon(id,480,380,1.5)
+     next(l===3?'去吊回战车':'和伙伴一起出发',()=>l===3?go('lift'):l===1?finish():go('camp'))
+   } else if(p==='camp'){
+     line('营地  /  点伙伴换主战龙，其他伙伴负责支援')
+     s.team.forEach((id,i)=>{
+       const x=480+(i-(s.team.length-1)/2)*264
+       dragon(id,x,355,1.18)
+       btn(names[id]+' Lv.'+(s.xp[id]+1),x,392,203,()=>{s.lead=id;save()},id===s.lead?gold:cream,48)
+     })
+     if(s.relics)btn('神器 +10  ×'+s.relics,838,153,190,()=>{s.relics--;s.xp[s.lead]+=10;save()})
+     for(let i=0;i<=Math.min(3,s.cleared);i++)btn('0'+(i+1)+' '+levels[i],165+210*i,475,194,()=>{s.level=i;go(i===3?'drive':'brief')},i===Math.min(3,s.cleared)?gold:cream)
+   } else if(p==='brief'){
+     line(tips[l]);dragon(s.lead,220,375,1.1)
+     if(l<2)robot(733,375,l===1,false);else dragon(l+2,733,375,1.2,-1)
+     txt('0'+(l+1)+'  '+levels[l],480,149,34,cream,7)
+     txt('自动普攻  ·  红区闪避  ·  弱点绝招',480,399,22,cream,5)
+     next('迎战'+foes[l].slice(-1)[0],start)
+   } else if(p==='fight')battle()
+   else if(p==='lost'){line('再试一次！红区出现后点闪避，落地后立刻放绝招。');dragon(s.lead,480,370);next('重新挑战',start)}
+   else if(p==='drive'||p==='fall'||p==='climb'){
+     const f=p==='fall'?Math.max(0,Math.min(1,time-1)):p==='climb'?1:0
+     box(0,295,960,245,'#35445f')
+     box(0,272,255,268,'#785448');box(751,272,209,268,'#785448')
+     dot(140,452,108,103,ink)
+     for(let i=0;i<16;i++)box(242+i*32,268+sin(i*.21)*30+(i>4&&i<12?f*(420-i*13):0),30,20,'#d79a57',2,3)
+     car(p==='climb'?137:135+Math.min(time,1)*355*(p==='fall'?1:0)-f*353,265+f*207)
+     if(p==='drive'){line('开上山路！前面就是通往山顶的吊桥。');next('踩油门冲上吊桥',()=>go('fall'))}
+     if(p==='fall')line(f?'桥断了！战车滑进了山洞。':'咔嚓……桥板承受不住战车的重量！')
+     if(p==='climb'){
+       line('战车先留在洞里。点亮起的岩台，爬到对岸！')
+       for(let i=0;i<4;i++){
+         const x=325+142*i,y=436-i*56
+         box(x-56,y,112,36,i===climb?gold:'#a28271',13,4)
+         if(i===climb){txt('↑',x,y+15,28,ink);zone(x,y,131,96,()=>{if(++climb===4){climb=0;go('brief')}})}
+       }
+       dragon(s.lead,183+climb*142,469-climb*56,.55)
+     }
+   } else if(['crane','lower','lift','raising'].includes(p)){
+     const vehicle=p==='lift'||p==='raising'
+     crane(vehicle?570-Math.min(1,time/2)*(p==='raising'?281:0):188+(p==='lower'?Math.min(1,time/2)*117:0),vehicle)
+     dragon(s.lead,194,378)
+     line(vehicle?'用同一台吊车把战车吊回山顶。':'袋鼠龙败了！吊钩下还有一颗蛋，快把它放下来。')
+     if(p==='crane')next('操纵吊臂，轻放龙蛋',()=>go('lower'))
+     if(p==='lift')next('收紧钢索，吊回战车',()=>go('raising'))
+   } else if(p==='won'){
+     line(wins[l])
+     if(l>=2)car(768,372)
+     s.team.forEach((id,i)=>dragon(id,200+i*181,373,.94))
+     txt(l===3?'四关完成！':'第 '+(l+1)+' 关完成！',480,144,36,gold,7)
+     next('返回营地',()=>{s.level=Math.min(3,s.cleared);go('camp')})
+   }
+   if(paused){
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40)
+     btn('继续',480,260,236,()=>{paused=false;buttons=[]})
+     btn('回营地',480,350,236,()=>go('camp'),cream)
+   }
+   if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
+ }
+ function pause(){move=0;if(s.step==='fight'){paused=true;buttons=[]}}
+ if(s.step==='fight')start()
+ return {tick,draw,pause,act,release:()=>move=0,press(x:number,y:number){
+   const b=buttons.slice().reverse().find(([a,d,w,h])=>Math.abs(x-a)<=w/2&&Math.abs(y-d)<=h/2)
+   if(b)b[4]()
+ }}
+}
