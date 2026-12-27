@@ -16,15 +16,23 @@ for(let id=0;id<4;id++){
    game.pause();wait(10);tap(480,260)
    if(id===0){
      labels.clear()
-     if(phase==='trail')tap(152,463)
+     if(phase==='trail'){
+       const check=v=>{labels.clear();game.draw();assert(labels.has(v))}
+       game.press(152,463,7)
+       game.press(802,463,9);game.release(9);check('前进中')
+       game.release(7);check('前进')
+       game.press(152,463,7);game.slide(300,463,7);check('前进')
+       game.press(152,463,7);game.pause();game.draw();tap(480,260);check('前进')
+       game.press(152,463,7)
+     }
      wait(54)
      assert(labels.has(phase==='trail'?'碰到树干啦，靠近时点跳跃':'零件滚过来了！靠近再跳'))
    }
    for(let i=0;i<1800&&state().step===phase;i++){
      labels.clear();wait(1)
-     if(labels.has('跳！'))tap(802,463)
-     if(labels.has('停下！等探照灯移开')&&labels.has('停下'))tap(152,463)
-     if(labels.has('前进')&&(labels.has('绿灯！现在通过')||labels.has('点前进自动走，再点停下')))tap(152,463)
+     if(labels.has('跳！')){game.press(802,463,9);game.release(9)}
+     if(labels.has('停下！等探照灯移开')&&labels.has('前进中'))game.release(7)
+     if(labels.has('前进')&&(labels.has('绿灯！现在通过')||labels.has('按住前进，松手停下')))game.press(152,463,7)
    }
    assert.equal(state().step,end)
  }

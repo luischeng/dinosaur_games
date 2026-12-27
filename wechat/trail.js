@@ -58,7 +58,7 @@ function createTrail(g    , read                   , write                      
  try {const old=JSON.parse(read(key)||'null'); if(old&&Array.isArray(old.team)&&old.xp&&levels[old.level])s=old}catch{error=true}
  let evade=0, origin=0, ending=0
  let t=0, time=0, paused=false, hp=100, enemy        =[], target=0, cycle=0, delay=0, weak=0, dodge=0, skill=0, support=0, strike=0, jump=0, hit=0, climb=0, move=0, px=160, hint='', flash=0, turn=0
- let buttons                                              =[]
+ let buttons                                                       =[]
  let unlocked=false, muted=false
  try{muted=read('echo-muted')==='1'}catch{}
  const sound=(id       )=>{if(audio&&unlocked&&!muted&&!paused)audio(id)}
@@ -86,7 +86,7 @@ function createTrail(g    , read                   , write                      
    const track=readings[s.step]
    if(track&&narration&&!muted&&unlocked){time=0;sound('read:'+track.file)}
  }
- const go=(p       )=>{if(readings[s.step]&&audio)audio('stopReader');if(replay&&(p==='egg'||p==='camp')){s=replay;replay=undefined;p='camp'}s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);readPage();sparks=[]}
+ const go=(p       )=>{if(readings[s.step]&&audio)audio('stopReader');if(replay&&(p==='egg'||p==='camp')){s=replay;replay=undefined;p='camp'}s.step=p;time=0;buttons=[];release();paused=false;save();music();if(cues[p])sound(cues[p]);readPage();sparks=[]}
  const msg=(v       )=>{hint=v;flash=1.2}
  function restart(){
    const next=fresh(), encoded=JSON.stringify(next)
@@ -111,6 +111,14 @@ function createTrail(g    , read                   , write                      
  const boss=()=>s.level===0&&s.square==='chief'
  const logs=[440,1280,2210,3170], lamps=[860,1720,2650]
  const debris=[550,1030,1460,2030,2460,2850,3420,3830,4400,4920]
+ let held                                                          
+ function release(id        ){
+   if(id!==undefined&&held?.id!==id)return
+   held=undefined;walking=false;move=0
+ }
+ function slide(x       ,y       ,id=0){
+   if(held&&held.id===id&&(Math.abs(x-held.x)>held.w/2||Math.abs(y-held.y)>held.h/2))release(id)
+ }
  let travel=0,walking=false,air=0,stun=0,fury=false,locks=0
  function chapter(part       ){
    if(part==='complete'){delete s.square;finish();return}
@@ -175,7 +183,7 @@ function createTrail(g    , read                   , write                      
    }
    box(0,375,960,165,'#935230');box(0,375,960,20,'#e8b86c')
    for(let i=0;i<14;i++)dot(i*82-travel%82,405+(i%3)*7,13,4,'#633929')
-   let guide=chase?'看准零件，快到脚边时跳！':'点前进自动走，再点停下'
+   let guide=chase?'看准零件，快到脚边时跳！':'按住前进，松手停下'
    if(!chase)for(const at of lamps){
      const x=camera(at),on=lit(at)
      if(x<0||x>1030)continue
@@ -214,7 +222,9 @@ function createTrail(g    , read                   , write                      
    box(40,28,575,75,ink,20)
    txt(flash>0?hint:guide,327,56,23)
    box(72,80,511,8,'#536876',4);box(72,80,511*travel/length,8,gold,4)
-   if(!chase)btn(walking?'停下':'前进',152,463,164,()=>{walking=!walking},'#93efd2',75)
+   if(!chase)btn(walking?'前进中':'前进',152,463,164,id=>{
+     held={id,x:152,y:463,w:164,h:75};walking=true
+   },walking?'#4ad5ae':'#93efd2',75)
    txt(chase?'追上运蛋车':'穿过树林',480,465,24,cream,5)
    btn('跳跃',802,463,172,()=>{if(!air&&!stun){air=.84;sound('jump')}},air?'#a8c8cf':gold,75)
  }
@@ -390,13 +400,13 @@ function createTrail(g    , read                   , write                      
    if(b){g.strokeStyle=ink;g.lineWidth=b;g.strokeText(v,x,y)}
    g.fillStyle=c;g.fillText(v,x,y)
  }
- function btn(label       ,x       ,y       ,w       ,fn         ,c=gold,h=60){
+ function btn(label       ,x       ,y       ,w       ,fn                  ,c=gold,h=60){
    box(x-w/2,y-h/2+5,w,h,ink,20);box(x-w/2,y-h/2,w,h,c,20,3)
    box(x-w/2+9,y-h/2+4,w-18,7,'#ffffff73',4)
    box(x-w/2+7,y+h/2-10,w-14,6,'#58332a26',3)
    txt(label,x,y,22,ink);zone(x,y,w,h,fn)
  }
- function zone(x       ,y       ,w       ,h       ,fn         ){buttons.push([x,y,w,h,fn])}
+ function zone(x       ,y       ,w       ,h       ,fn                  ){buttons.push([x,y,w,h,fn])}
  function egg(x       ,y       ,k=1,c='#24b798'){
    dot(x,y,36*k,46*k,cream,4)
    for(const [a,b,r] of [[-13,-19,10],[18,0,11],[-10,21,13]])dot(x+a*k,y+b*k,r*k,r*k,c)
@@ -812,7 +822,7 @@ function createTrail(g    , read                   , write                      
      const ax=122+dir*42
      dot(ax,469,38,38,'#10273cd9',3);dot(ax,465,35,35,'#fff5d8',3)
      poly(ink,[ax+13*dir,465,ax-9*dir,450,ax-9*dir,480])
-     zone(ax,465,82,86,()=>move=dir)
+     zone(ax,465,82,86,id=>{held={id,x:ax,y:465,w:82,h:86};move=dir})
    }
    function pad(ax       ,r       ,kind       ,title       ,c       ,cd       ,max       ){
      const ready=cd<=0
@@ -1164,7 +1174,7 @@ function createTrail(g    , read                   , write                      
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('破壳广场 03',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('破壳广场 04',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l)btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)
@@ -1205,14 +1215,14 @@ function createTrail(g    , read                   , write                      
    }
    if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
  }
- function pause(){if(s.step==='portal'){time=0;unlocked=false}confirming=false;buttons=[];move=0;if(s.step==='fight'||inSquare()){paused=true;buttons=[]}if(audio)audio('off')}
+ function pause(){if(s.step==='portal'){time=0;unlocked=false}confirming=false;buttons=[];release();if(s.step==='fight'||inSquare()){paused=true;buttons=[]}if(audio)audio('off')}
  if(s.step==='fight')start()
- return {tick,draw,pause,show:()=>{music();readPage()},act,release:()=>move=0,press(x       ,y       ){
+ return {tick,draw,pause,show:()=>{music();readPage()},act,release,slide,press(x       ,y       ,id=0){
    if(!unlocked){unlocked=true;music();readPage()}
    const b=buttons.slice().reverse().find(([a,d,w,h])=>Math.abs(x-a)<=w/2&&Math.abs(y-d)<=h/2)
    if(b){
      if(s.step!=='fight'&&s.step!=='letter2'&&x<810)sound('tap')
-     b[4]()
+     b[4](id)
    }
  }}
 }

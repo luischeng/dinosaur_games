@@ -18,11 +18,14 @@ const sound=soundBank(()=>{
  }
 })
 const game=createTrail(canvas.getContext('2d'),k=>localStorage.getItem(k),(k,v)=>localStorage.setItem(k,v),sound,loadArt(()=>new Image(),'wechat/'))
-canvas.onpointerdown=e=>{
+function pointer(e,handle){
  const r=canvas.getBoundingClientRect()
- game.press((e.clientX-r.left)*960/r.width,(e.clientY-r.top)*540/r.height)
+ handle((e.clientX-r.left)*960/r.width,(e.clientY-r.top)*540/r.height,e.pointerId)
 }
-window.onpointerup=window.onpointercancel=game.release
+canvas.onpointerdown=e=>pointer(e,game.press)
+window.onpointermove=e=>pointer(e,game.slide)
+window.onpointerup=window.onpointercancel=e=>game.release(e.pointerId)
+window.onblur=()=>game.release()
 document.onvisibilitychange=()=>{if(document.hidden)game.pause();else game.show()}
 let last=0
 function frame(now){

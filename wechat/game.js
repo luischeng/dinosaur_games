@@ -22,9 +22,17 @@ function resize(){
 }
 resize()
 if(wx.onWindowResize)wx.onWindowResize(resize)
-wx.onTouchStart(e=>{for(const a of e.changedTouches||e.touches)game.press((a.clientX-left)/scale,(a.clientY-top)/scale)})
-wx.onTouchEnd(game.release)
-wx.onTouchCancel(game.release)
+function touchPoints(e,handle){
+  for(const a of e.changedTouches||e.touches)handle((a.clientX-left)/scale,(a.clientY-top)/scale,a.identifier)
+}
+function releaseTouches(e){
+  if(!e.changedTouches?.length)return game.release()
+  for(const a of e.changedTouches)game.release(a.identifier)
+}
+wx.onTouchStart(e=>touchPoints(e,game.press))
+wx.onTouchMove(e=>touchPoints(e,game.slide))
+wx.onTouchEnd(releaseTouches)
+wx.onTouchCancel(releaseTouches)
 wx.onHide(()=>{game.pause();running=false})
 wx.onShow(()=>{game.show();last=0;running=true})
 function frame(){

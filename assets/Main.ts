@@ -124,10 +124,15 @@ export class EchoMain extends Component {
     sprite.spriteFrame = this.frame
     panel.on(Node.EventType.TOUCH_START, (e:EventTouch) => {
       const p = e.getUILocation()
-      this.trail.press(p.x,540-p.y)
+      this.trail.press(p.x,540-p.y,e.getID() ?? 0)
     })
-    panel.on(Node.EventType.TOUCH_END,this.trail.release)
-    panel.on(Node.EventType.TOUCH_CANCEL,this.trail.release)
+    panel.on(Node.EventType.TOUCH_MOVE,(e:EventTouch)=>{
+      const p=e.getUILocation()
+      this.trail.slide(p.x,540-p.y,e.getID() ?? 0)
+    })
+    const release=(e:EventTouch)=>this.trail.release(e.getID() ?? 0)
+    panel.on(Node.EventType.TOUCH_END,release)
+    panel.on(Node.EventType.TOUCH_CANCEL,release)
     game.on(Game.EVENT_HIDE,this.trail.pause,this)
     this.update(1/30)
   }
