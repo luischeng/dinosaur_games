@@ -1,102 +1,22 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>恐龙国大冒险 · 可玩样片</title>
-<style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101b2b;color:#f7f2df;font-family:ui-rounded,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
-#app{height:100dvh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0,#294761,#101b2b 70%)}
-header{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid #ffffff20;background:#0c1724cc;gap:12px}
-.brand{font-weight:900;letter-spacing:1px}.brand small{display:block;color:#9cb4c7;font-size:10px;letter-spacing:2px;margin-top:2px}
-#hud{display:flex;align-items:center;gap:14px;font-size:12px;color:#d9e7e9}.pill{border:1px solid #ffffff2b;border-radius:99px;padding:6px 11px;background:#ffffff0c}
-main{flex:1;min-height:0;display:grid;place-items:center;padding:14px}
-#stage{position:relative;width:min(1100px,100%);aspect-ratio:16/9;max-height:100%;border:1px solid #ffffff2a;border-radius:18px;overflow:hidden;box-shadow:0 24px 80px #0008;background:#182e3b}
-canvas{display:block;width:100%;height:100%}
-#overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#09172588,#091725bb);padding:22px}
-.panel{width:min(520px,95%);background:#14283aeF;border:1px solid #ffffff30;border-radius:20px;padding:26px;box-shadow:0 20px 60px #0008;text-align:center}
-.eyebrow{font-size:11px;letter-spacing:3px;color:#f4bd69;font-weight:800}.panel h1{font-size:clamp(24px,4vw,38px);margin:10px 0}.panel p{color:#c3d4d9;line-height:1.75;font-size:14px}
-button{border:0;border-radius:12px;background:#f3b95f;color:#26303a;font-weight:900;padding:12px 20px;font-size:14px;cursor:pointer;box-shadow:0 4px 0 #b77832}
-button:active{transform:translateY(2px);box-shadow:0 2px 0 #b77832}
-#bottom{height:54px;display:flex;justify-content:center;align-items:center;color:#9eb4c1;font-size:12px;gap:20px}
-.key{display:inline-block;border:1px solid #ffffff44;border-bottom-width:3px;border-radius:5px;padding:2px 6px;color:#fff;margin:0 2px}
-#touch{position:absolute;inset:auto 14px 12px;display:none;justify-content:space-between;pointer-events:none}
-.pad{display:flex;gap:8px}.pad button{pointer-events:auto;width:52px;height:48px;padding:0;border-radius:14px;background:#132a3dcc;color:white;border:1px solid #ffffff55;box-shadow:none;touch-action:none}
-@media(max-width:700px){header{height:52px;padding:0 12px}.brand{font-size:13px}#hud{gap:5px;font-size:10px}.pill{padding:5px 7px}main{padding:5px}#stage{width:100%;border-radius:10px}#bottom{height:40px;font-size:10px}#touch{display:flex}}
-</style></head>
-<body><div id="app">
-<header><div class="brand">🦖 恐龙国大冒险 <small>PLAYABLE PROTOTYPE · LEVEL 01—04</small></div><div id="hud"><span class="pill" id="level">序章 · 破壳广场</span><span class="pill" id="health">♥ ♥ ♥</span><span class="pill" id="objective">击败埋伏的机器人</span></div></header>
-<main><div id="stage"><canvas id="game" width="960" height="540"></canvas><div id="overlay"><div class="panel"><div class="eyebrow">第一季 · 可玩样片</div><h1>一封来自恐龙国的信</h1><p>一封会追着你飞的信，带你穿过传送门。找到树林里最后一颗蛋，和刚孵化的伙伴一起，阻止机械兵团抓走恐龙。</p><p>操作：<span class="key">A</span><span class="key">D</span> 移动　<span class="key">Space</span> 跳跃　<span class="key">J</span> 攻击　<span class="key">K</span> 闪避</p><button id="start">打开信件，开始冒险</button></div></div>
-<div id="touch"><div class="pad"><button data-key="a">◀</button><button data-key="d">▶</button></div><div class="pad"><button data-key="space">跳</button><button data-key="j">打</button><button data-key="k">闪</button><button data-key="e">互动</button></div></div></div></main>
-<div id="bottom"><span>方向键 / A D 移动</span><span><b class="key">J</b> 攻击　<b class="key">K</b> 闪避</span><span>击败敌人，完成本关目标</span></div></div>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>恐龙国大冒险 · 横屏开发预览</title>
+<style>body{margin:0;background:#143343;display:grid;height:100dvh;place-items:center}canvas{width:min(100vw,177.77778dvh);touch-action:none;cursor:pointer}</style>
+<canvas width="960" height="540"></canvas>
+<script src="wechat/trail.js"></script>
 <script>
-const c=document.querySelector('canvas'),ctx=c.getContext('2d'),overlay=document.querySelector('#overlay');
-const W=960,H=540;let scene=0,started=false,paused=false,frame=0,keys={},player={x:100,y:420,vx:0,vy:0,hp:3,face:1,atk:0,dodge:0,ground:true},enemies=[],props=[],objective='',message='',messageT=0,crane=false,egg=false,car=false,stageDone=false;
-const stages=[
- {name:'第一关 · 破壳广场',goal:'击败埋伏的机器人',bg:['#294c50','#6d8c62'],ground:454,enemy:['小机器人','机械兵','机械兵'],desc:'机器人正准备把恐龙蛋交给机械兵团。阻止交接！'},
- {name:'第二关 · 豆豆农场',goal:'击败青小豆一伙',bg:['#47775a','#b6a85f'],ground:454,enemy:['射豆机','豆子炸弹','青小豆'],desc:'射豆机和豆子炸弹袭来。反击，解除它们身上的黑暗力量！'},
- {name:'第三关 · 荒野公路',goal:'击败刺龙老大',bg:['#5c5146','#c49a63'],ground:454,enemy:['恐龙战队','恐龙战队','刺龙老大'],desc:'刺龙老大带着恐龙战队封锁公路。打败它们，救回这辆恐龙战车！'},
- {name:'第四关 · 悬崖吊桥',goal:'攀上山顶，救回恐龙蛋',bg:['#344c62','#9aabb0'],ground:454,enemy:['弹簧袋鼠龙'],desc:'吊桥断裂，战车滑进山洞。徒手翻越峡谷，打败守桥的弹簧袋鼠龙！'}
-];
-function say(t){message=t;messageT=150}
-function setup(n){scene=n;const s=stages[n];player.x=90;player.y=390;player.vx=0;player.vy=0;player.hp=3;player.ground=true;player.atk=0;player.dodge=0;enemies=[];stageDone=false;crane=false;egg=false;car=false;
- if(n<3){s.enemy.forEach((name,i)=>enemies.push({x:570+i*115,y:s.ground-52,hp:n===2&&i===2?5:3,max:n===2&&i===2?5:3,name,cd:50+i*28,boss:n===2&&i===2}));}
- else{enemies.push({x:720,y:365,hp:9,max:9,name:'弹簧袋鼠龙',cd:45,boss:true});props=[{x:520,y:370,w:80,h:80,type:'ledge'},{x:380,y:295,w:85,h:14,type:'ledge'},{x:250,y:220,w:90,h:14,type:'ledge'},{x:510,y:175,w:110,h:16,type:'crane'},{x:835,y:412,w:90,h:28,type:'car'}];}
- document.querySelector('#level').textContent=s.name;document.querySelector('#objective').textContent=s.goal;document.querySelector('#health').textContent='♥ ♥ ♥';say(s.desc);
+const canvas=document.querySelector('canvas')
+const game=createTrail(canvas.getContext('2d'),k=>localStorage.getItem(k),(k,v)=>localStorage.setItem(k,v))
+canvas.onpointerdown=e=>{
+ const r=canvas.getBoundingClientRect()
+ game.press((e.clientX-r.left)*960/r.width,(e.clientY-r.top)*540/r.height)
 }
-function start(){overlay.style.display='none';started=true;setup(0)}
-document.querySelector('#start').onclick=start;
-function drawBG(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,stages[scene].bg[0]);g.addColorStop(1,stages[scene].bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- // distant hills
- for(let i=0;i<7;i++){let x=i*180-(frame*.25%180);ctx.fillStyle=scene===3?'#273c50':'#315b51';ctx.beginPath();ctx.moveTo(x,stages[scene].ground);ctx.quadraticCurveTo(x+75,180+(i%3)*35,x+180,stages[scene].ground);ctx.fill()}
- // clouds
- ctx.fillStyle='#ffffff22';for(let i=0;i<4;i++){let x=(i*280+frame*.15)%1100-80;ctx.beginPath();ctx.ellipse(x,85+i%2*35,55,15,0,0,7);ctx.fill()}
- ctx.fillStyle=scene===3?'#34414a':'#3d694a';ctx.fillRect(0,stages[scene].ground,W,H-stages[scene].ground);
- for(let x=0;x<W;x+=34){ctx.fillStyle='#ffffff14';ctx.fillRect(x,stages[scene].ground+8,18,3)}
- if(scene===0){text('破壳广场',40,80,26,'#fff2c9');for(let i=0;i<5;i++)eggShape(110+i*150,410,14,'#e5c77d')}
- if(scene===1){text('豆豆农场',40,80,26,'#fff2c9');for(let i=0;i<9;i++){ctx.fillStyle='#8bbd65';ctx.beginPath();ctx.ellipse(70+i*110,420,23,12,0,0,7);ctx.fill()}}
- if(scene===2){text('荒野公路',40,80,26,'#fff2c9');ctx.fillStyle='#5c5146';ctx.fillRect(0,430,W,24);for(let x=0;x<W;x+=100){ctx.fillStyle='#e9d6a3';ctx.fillRect(x,440,50,4)}}
- if(scene===3){text('悬崖吊桥 · 山顶',40,80,26,'#fff2c9');ctx.fillStyle='#243849';ctx.fillRect(0,460,W,80);ctx.fillStyle='#52606a';ctx.fillRect(0,450,960,12);ctx.strokeStyle='#c5a56c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,150);ctx.quadraticCurveTo(470,230,960,120);ctx.stroke();for(let x=50;x<960;x+=80){ctx.beginPath();ctx.moveTo(x,150+Math.sin(x/200)*35);ctx.lineTo(x,445);ctx.stroke()}}
+window.onpointerup=window.onpointercancel=game.release
+document.onvisibilitychange=()=>{if(document.hidden)game.pause()}
+let last=0
+function frame(now){
+ game.tick((now-last)/1000);last=now;game.draw()
+ requestAnimationFrame(frame)
 }
-function text(t,x,y,size=18,color='#fff'){ctx.font='bold '+size+'px system-ui';ctx.fillStyle=color;ctx.fillText(t,x,y)}
-function eggShape(x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,r*.8,r,0,0,7);ctx.fill();ctx.strokeStyle='#fff5';ctx.stroke()}
-function drawDino(x,y,face=1,scale=1,color='#6bc477',enemy=false){ctx.save();ctx.translate(x,y);ctx.scale(face*scale,scale);
- // tail/body/head/legs
- ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-15,-24);ctx.quadraticCurveTo(-58,-48,-76,-20);ctx.quadraticCurveTo(-45,-17,-30,-4);ctx.lineTo(-15,2);ctx.fill();
- ctx.beginPath();ctx.ellipse(0,-27,34,25,-.12,0,7);ctx.fill();ctx.beginPath();ctx.arc(23,-51,20,0,7);ctx.fill();
- ctx.fillStyle=enemy?'#fff':'#fff6d9';ctx.beginPath();ctx.arc(30,-55,5,0,7);ctx.fill();ctx.fillStyle='#182333';ctx.beginPath();ctx.arc(32,-55,2.5,0,7);ctx.fill();
- ctx.fillStyle=color;ctx.fillRect(-15,-10,12,22);ctx.fillRect(12,-10,12,22);ctx.fillStyle='#24313a';ctx.fillRect(-18,8,19,5);ctx.fillRect(9,8,19,5);
- if(!enemy){ctx.fillStyle='#f2c15e';ctx.beginPath();ctx.moveTo(4,-74);ctx.lineTo(13,-89);ctx.lineTo(20,-72);ctx.fill()}
- ctx.restore()}
-function drawEnemy(e){let col=scene===0?'#8796a4':scene===1?'#8bc65c':scene===2?'#bd765a':'#e4a34e';drawDino(e.x,e.y, -1, e.boss?1.45:1,col,true);ctx.fillStyle='#17202b';ctx.fillRect(e.x-35,e.y-100,e.boss?100:70,8);ctx.fillStyle='#ed6658';ctx.fillRect(e.x-35,e.y-100,(e.boss?100:70)*e.hp/e.max,8);text(e.name,e.x-35,e.y-112,12,'#fff')}
-function drawProps(){if(scene!==3)return;props.forEach(p=>{if(p.type==='ledge'){ctx.fillStyle='#7b8b8e';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#a9b4a8';ctx.fillRect(p.x,p.y,p.w,4)}if(p.type==='crane'){ctx.fillStyle='#e4ad49';ctx.fillRect(p.x,p.y,p.w,12);ctx.fillRect(p.x+15,p.y+12,10,75);ctx.strokeStyle='#f4d38a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(p.x+20,p.y+75);ctx.lineTo(p.x+20,p.y+100);ctx.lineTo(p.x+32,p.y+100);ctx.stroke();text('机械吊车',p.x-4,p.y-10,12)}if(p.type==='car'){ctx.fillStyle='#b65d43';ctx.fillRoundRect?.(p.x,p.y,p.w,p.h,8);ctx.fillStyle='#273a47';ctx.fillRect(p.x+12,p.y-9,60,13);text('恐龙战车',p.x-5,p.y+45,12)}})}
-function drawHUD(){ctx.fillStyle='#091725aa';ctx.fillRect(18,16,260,46);text(stages[scene].name,32,45,17);ctx.fillStyle='#fff';ctx.fillRect(30,72,180,7);ctx.fillStyle='#e66d62';ctx.fillRect(30,72,180*player.hp/3,7);
- if(messageT>0){ctx.fillStyle='#0c1b2bdc';ctx.fillRect(220,480,520,42);text(message,240,507,16,'#ffe6b5')}}
-function attack(){if(player.atk>0||player.dodge>0)return;player.atk=18;let hit=false;enemies.forEach(e=>{if(Math.abs(e.x-player.x)<100&&Math.abs(e.y-player.y)<75&&Math.sign(e.x-player.x)===player.face){e.hp-=scene===3?1:2;hit=true}});if(hit)say('命中！抓住机会继续攻击。')}
-function update(){if(!started||paused)return;frame++;let left=keys.a||keys.ArrowLeft,right=keys.d||keys.ArrowRight;
- if(left){player.vx=-3.1;player.face=-1}else if(right){player.vx=3.1;player.face=1}else player.vx*=.78;
- if(keys.space&&player.ground){player.vy=-10.5;player.ground=false}
- if(keys.k&&player.dodge===0){player.dodge=16;player.vx=player.face*9}
- player.x=Math.max(25,Math.min(930,player.x+player.vx));player.y+=player.vy;player.vy+=.48;
- let floor=stages[scene].ground;
- if(scene===3){for(const p of props){if(p.type==='ledge'&&player.x>p.x-10&&player.x<p.x+p.w+10&&player.vy>=0&&player.y>=p.y-12&&player.y<=p.y+22){floor=Math.min(floor,p.y)}}}
- if(player.y>=floor){player.y=floor;player.vy=0;player.ground=true}else player.ground=false;
- if(player.atk>0)player.atk--;if(player.dodge>0)player.dodge--;
- enemies.forEach(e=>{e.cd--;if(e.cd<=0&&Math.abs(e.x-player.x)<340){if(player.dodge===0&&Math.abs(e.x-player.x)<90){player.hp--;document.querySelector('#health').textContent='♥ '.repeat(Math.max(0,player.hp));say('被击中了！注意敌人的动作预警。');if(player.hp<=0){say('伙伴把你拉到安全处，重新振作！');player.hp=3;document.querySelector('#health').textContent='♥ ♥ ♥'} }else if(scene===1){props.push({x:e.x-25,y:floor-12,w:18,h:18,type:'pea'});setTimeout(()=>{props=props.filter(p=>p.type!=='pea')},500)}e.cd=90+Math.random()*40}});
- enemies=enemies.filter(e=>e.hp>0);
- if(scene===3&&!enemies.length&&!crane){say('守桥者被打败了！爬上吊车，把蛋救下来。');crane=true;document.querySelector('#objective').textContent='靠近吊车，按 E 操作';}
- if(scene===3&&crane&&!egg&&player.x>480&&player.y<240&&keys.e){egg=true;say('你把恐龙蛋轻轻放回地面！孵化器启动了。');document.querySelector('#objective').textContent='恐龙蛋已救回 · 找回战车';}
- if(scene===3&&egg&&!car&&player.x>800&&keys.e){car=true;say('战车吊回山顶！补充弹药，三只伙伴一起出发！');document.querySelector('#objective').textContent='第四关完成';stageDone=true}
- if(scene<3&&enemies.length===0&&!stageDone){stageDone=true;say(scene===0?'恐龙蛋被救回了！带上它们出发。':scene===1?'黑暗力量消散了！你获得第二颗伙伴蛋。':'刺龙战队恢复了自由！恐龙战车归你了。');document.querySelector('#objective').textContent='本关完成';}
- if(messageT>0)messageT--;
-}
-function render(){drawBG();drawProps();enemies.forEach(drawEnemy);drawDino(player.x,player.y,player.face,1,'#65c9a0');if(player.atk>0){ctx.strokeStyle='#ffe08a';ctx.lineWidth=7;ctx.beginPath();ctx.arc(player.x+player.face*42,player.y-45,28,-1.2,1.2);ctx.stroke()}if(scene===3&&egg){eggShape(540,445,17,'#f3df9e');text('获救的恐龙蛋',570,450,13)}if(scene===3&&car){ctx.fillStyle='#bd6849';ctx.fillRect(825,420,100,30);text('战车已归队',820,470,13)}drawHUD();requestAnimationFrame(render)}
-function next(){if(scene<3){setup(scene+1);say(stages[scene].desc)}else{overlay.style.display='grid';overlay.innerHTML='<div class="panel"><div class="eyebrow">第一阶段试玩完成</div><h1>四关冒险，暂告一段落！</h1><p>你救回了恐龙蛋，解除豆豆农场和荒野公路的黑暗控制，还从悬崖吊桥救下第三只伙伴，并把恐龙战车吊回山顶。</p><p>下一步可以继续完善战斗手感、角色动画和关卡美术。</p><button onclick="location.reload()">再玩一次</button></div>';started=false}}
-function loop(){update();requestAnimationFrame(loop)}
-window.addEventListener('keydown',e=>{let k=e.key===' '?'space':e.key.toLowerCase();keys[k]=true;if(k==='j')attack();if(k==='e'&&scene===3){keys.e=true}if(k==='enter'&&stageDone)next();if([' ','ArrowLeft','ArrowRight','ArrowUp'].includes(e.key))e.preventDefault()});
-window.addEventListener('keyup',e=>{let k=e.key===' '?'space':e.key.toLowerCase();keys[k]=false});
-document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='j')attack()});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
-const oldRender=render;loop();render();
-const original=drawHUD;const oldUpdate=update;
-const observer=new MutationObserver(()=>{});observer.observe(document.querySelector('#objective'),{childList:true});
-setInterval(()=>{if(stageDone&&started){let b=document.querySelector('#nextBtn');if(!b){const el=document.createElement('button');el.id='nextBtn';el.textContent=scene===3?'完成冒险':'下一关 →';el.style.cssText='position:absolute;right:18px;top:74px;z-index:3';el.onclick=next;document.querySelector('#stage').appendChild(el)}}else document.querySelector('#nextBtn')?.remove()},250);
-</script></body></html>
+requestAnimationFrame(frame)
+</script></html>
