@@ -41,7 +41,7 @@ for(const lead of [0,1,2,3]){
    const normal=draws, masks=clips
    draws=clips=0
    game.act(action)
-   for(let i=0;i<5;i++)game.tick(.05)
+   for(let i=0;i<(action==='skill'?14:5);i++)game.tick(.05)
    game.draw()
    if(action==='dodge'||lead===2)assert(draws>=normal*4,action+' trail '+lead)
    if(action==='skill'&&(lead===1||lead===3)){

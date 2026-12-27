@@ -65,11 +65,15 @@ for(let id=0;id<4;id++){
      assert.equal(state().step,'reinforce')
      assert.equal(state().milestone,2)
      tap();wait(400);assert.equal(state().step,'lost');tap()
+     boot();assert.equal(state().step,'farm');tap();boot();assert.equal(state().step,'rested');tap(340,464)
    }
    boot();game.pause();wait(300);tap(480,260)
+   let warningFrames=0
    for(let i=0;i<1400&&state().step==='fight';i++){
+     labels.clear();game.draw()
      if(i%10===0){tap(850,465);tap(270,465)}
-     if(i>=62&&(i-62)%[78,67,62,57][Math.min(l,3)]===0)tap(705,465)
+     warningFrames=labels.has('红区！快闪避')?warningFrames+1:0
+     if(warningFrames===6)tap(705,465)
      wait(1)
    }
    if(!l){

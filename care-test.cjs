@@ -21,7 +21,7 @@ for(let lead=0;lead<4;lead++){
     assert.equal(state().step,'home')
   }
   boot();attempt();assert.equal(state().step,'lost')
-  tap(619,464);home()
+  tap(480,463);tap(480,463);tap(619,464);home()
   tap(142,422);tap(280,236);tap(360,236)
   boot();assert.equal(state().buddies[lead].nick,'小豆')
   tap(509,483)
@@ -60,7 +60,7 @@ console.log('All four partners: loss, orchard, feeding, naming, four drills, aff
   tap(851,483)
   labels.clear()
   for(let i=0;i<700;i++){game.tick(.05);game.draw()}
-  assert(labels.has('重击'))
+  assert(labels.has('扑咬'))
   assert(labels.has('♥  默契救援  +40'))
   assert.equal(JSON.parse(data).step,'lost')
 }
