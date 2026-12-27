@@ -28,14 +28,14 @@ for(let lead=0;lead<4;lead++){
  assert.equal(state().buddies[lead].points,10)
  assert.deepEqual(state()[lead?'fruit':'meat'],[2,1,0,0])
  tap(370,462);tap(298,65);tap(480,149)
- tap(668,387);assert.equal(state().spent,125)
- tap(668,387);assert.equal(state().buddies[lead].armor,1)
- tap(292,387);assert.equal(state().spent,275)
+ tap(574,387);assert.equal(state().spent,125)
+ tap(574,387);assert.equal(state().buddies[lead].armor,1)
+ tap(198,387);assert.equal(state().spent,275)
  assert(labels.has('还差 5 枚恐龙币'))
 }
 {
  const {tap,state,boot,wait}=setup(0)
- tap(305,134);tap(480,149);tap(480,387);tap(480,387);tap(292,387)
+ tap(305,134);tap(480,149);tap(386,387);tap(386,387);tap(198,387)
  assert.equal(state().buddies[0].attack,1)
  assert.equal(state().spent,220)
  boot();tap(375,475);tap(480,463);tap(142,151)
@@ -44,3 +44,12 @@ for(let lead=0;lead<4;lead++){
  boot();assert.equal(state().potions,0)
 }
 console.log('Shop balances, diet, overflow, write failure, confirmation, upgrades and potion use OK')
+
+{
+ const {tap,state,boot}=setup(3)
+ tap(305,134);tap(480,149);tap(762,387)
+ assert(!state().firstStrike)
+ tap(762,387);assert(state().firstStrike)
+ boot();tap(305,134);tap(480,149);tap(762,387);tap(762,387)
+ assert(labels.has('已装备'));assert.equal(state().spent,200)
+}

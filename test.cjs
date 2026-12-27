@@ -76,20 +76,21 @@ for(let id=0;id<4;id++){
    }
    assert.equal(state().step,'fight')
    if(!l){
-     for(let i=0;i<100&&state().step==='fight';i++){tap(849,465);wait(8)}
+     for(let i=0;i<100&&state().step==='fight';i++){tap(849,465);tap(423,465);wait(8)}
      assert.equal(state().step,'reinforce')
      assert.equal(state().milestone,2)
      tap();wait(400);assert.equal(state().step,'lost');tap()
      boot();assert.equal(state().step,'farm');tap();boot();assert.equal(state().step,'rested');tap(340,464)
      assert.equal(state().square,'scout')
-     for(let j=0;j<100&&state().step==='fight';j++){tap(849,465);wait(8)}
+     for(let j=0;j<100&&state().step==='fight';j++){tap(849,465);tap(423,465);wait(8)}
      assert.equal(state().step,'reinforce');tap()
    }
    boot();game.pause();wait(300);tap(480,260)
+   if(!l){game.press(164,465);wait(11);game.release()}
    let warningFrames=0
    for(let i=0;i<1400&&state().step==='fight';i++){
      labels.clear();game.draw()
-     if(i%10===0){tap(850,465);tap(270,465)}
+     if(i%10===0){tap(850,465);tap(270,465);if(!l)tap(423,465)}
      warningFrames=labels.has('红区！快闪避')?warningFrames+1:0
      if(warningFrames===6)tap(705,465)
      wait(1)
@@ -103,14 +104,14 @@ for(let id=0;id<4;id++){
      assert.equal(state().step,'fight')
      assert.equal(state().square,'chief')
      assert.equal(state().milestone,4)
-     let overheated=false
+     let sawCrush=false
      for(let i=0;i<1000&&state().step==='fight';i++){
        labels.clear();wait(1)
-       if(labels.has('二档 · 过热冲锋'))overheated=true
+       if(labels.has('碾压'))sawCrush=true
        if(labels.has('红区！快闪避'))tap(705,465)
-       if(i%10===0)tap(850,465)
+       if(i%4===0){tap(850,465);tap(423,465)}
      }
-     assert(overheated)
+     assert(sawCrush)
      assert.equal(state().step,'unlock');assert.equal(state().milestone,5)
      boot();tap(414,348);tap(414,348);tap(548,348)
      assert.equal(state().step,'unlock')

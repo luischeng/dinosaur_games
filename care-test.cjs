@@ -10,11 +10,11 @@ for(let lead=0;lead<4;lead++){
   const boot=()=>{game=create(ctx,k=>k===key?data:null,(k,v)=>{if(k===key)data=v});game.draw()}
   const tap=(x,y)=>{game.press(x,y);game.release();game.draw()}
   const wait=n=>{for(let i=0;i<n;i++)game.tick(.05);game.draw()}
-  // Same controls on both attempts. No dodging, press the right action every half second.
-  function attempt(){
+  // First attempt uses the ultimate alone. Retry with manual attacks and dodges.
+  function attempt(manual=false){
     assert.equal(state().square,'chief')
     assert.equal(state().step,'fight')
-    for(let i=0;i<100&&state().step==='fight';i++){tap(849,465);wait(10)}
+    for(let i=0;i<100&&state().step==='fight';i++){tap(849,465);if(manual){tap(423,465);if(i%6===0)tap(705,465)}wait(10)}
   }
   function home(){
     if(state().step==='grow')tap(370,462)
@@ -44,13 +44,13 @@ for(let lead=0;lead<4;lead++){
   assert.equal(state().xp[lead],4)
   for(let i=0;i<2;i++){wait(26);tap(309,422)}
   boot();assert.equal(state().buddies[lead].bond,10)
-  tap(851,483);attempt()
+  tap(851,483);attempt(true)
   assert.equal(state().step,'unlock')
   assert.equal(state().cleared,0)
 }
 console.log('All four partners: loss, orchard, feeding, naming, four drills, affection, reload and rematch OK')
 
-// Petting alone can unlock rescue. A second lethal hit must still end the fight.
+// The fixed first-level defeat rule overrides the later levels’ bond rescue.
 {
   let data=JSON.stringify({step:'home',square:'chief',team:[0,1],lead:0,level:0,cleared:0,xp:[0,0,0,0],relics:0})
   const game=create(ctx,k=>k===key?data:null,(k,v)=>{if(k===key)data=v})
@@ -61,6 +61,6 @@ console.log('All four partners: loss, orchard, feeding, naming, four drills, aff
   labels.clear()
   for(let i=0;i<700;i++){game.tick(.05);game.draw()}
   assert(labels.has('扑咬'))
-  assert(labels.has('♥  默契救援  +40'))
+  assert(!labels.has('♥  默契救援  +40'))
   assert.equal(JSON.parse(data).step,'lost')
 }
