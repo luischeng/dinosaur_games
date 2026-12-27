@@ -94,7 +94,7 @@ for(let id=0;id<4;id++){
    if(l===1||l===3){boot();tap(l===1?208:344,460);boot();tap()}
    if(l>=3){tap();wait(45)}
    assert.equal(state().step,'won',JSON.stringify(state()))
-   tap()
+   tap();if(state().step==='grow'){tap(370,462);tap(116,62)}
  }
  assert.equal(new Set(state().team).size,3)
  assert.equal(state().relics,2)

@@ -17,7 +17,7 @@ const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),drawImage(im,
  seen.add(im)
 }},{get:(o,k)=>o[k]||(()=>{})})
 for(let level=0;level<4;level++){
- const save={step:'fight',team:[level],lead:level,level,xp:[0,0,0,0],cleared:level}
+ const save={step:'fight',team:[level],lead:level,level,xp:[2,2,2,2],cleared:level}
  const game=require('./wechat/trail.js')(ctx,k=>k==='echo-muted'?'0':JSON.stringify(save),()=>{},()=>{},art)
  for(let i=0;i<120;i++){
    game.tick(.04);game.draw()
@@ -29,7 +29,7 @@ console.log('All maps, fighters and special attacks rendered with mock context')
 
 // Check actual Canvas draw calls, independently of the optional Spine renderer.
 for(const lead of [0,1,2,3]){
- const state={step:'fight',team:[lead],lead,level:0,xp:[0,0,0,0],cleared:0}
+ const state={step:'fight',team:[lead],lead,level:0,xp:[2,2,2,2],cleared:0}
  for(const action of ['skill','dodge']){
    let draws=0,clips=0,mirrored=false
    const probe=Object.create(ctx)

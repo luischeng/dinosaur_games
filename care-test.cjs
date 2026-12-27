@@ -1,0 +1,66 @@
+const assert=require('node:assert/strict')
+const create=require('./wechat/trail.js')
+const key='echo-trail-v1'
+const labels=new Set()
+const ctx=new Proxy({fillText(v){labels.add(v)},createLinearGradient:()=>({addColorStop(){}})},
+  {get:(o,k)=>o[k]||(()=>{})})
+for(let lead=0;lead<4;lead++){
+  let data=JSON.stringify({step:'fight',square:'chief',team:[lead],lead,level:0,cleared:0,xp:[0,0,0,0],relics:0}),game
+  const state=()=>JSON.parse(data)
+  const boot=()=>{game=create(ctx,k=>k===key?data:null,(k,v)=>{if(k===key)data=v});game.draw()}
+  const tap=(x,y)=>{game.press(x,y);game.release();game.draw()}
+  const wait=n=>{for(let i=0;i<n;i++)game.tick(.05);game.draw()}
+  // Same controls on both attempts. No dodging, press the right action every half second.
+  function attempt(){
+    assert.equal(state().square,'chief')
+    assert.equal(state().step,'fight')
+    for(let i=0;i<100&&state().step==='fight';i++){tap(849,465);wait(10)}
+  }
+  function home(){
+    if(state().step==='grow')tap(370,462)
+    assert.equal(state().step,'home')
+  }
+  boot();attempt();assert.equal(state().step,'lost')
+  tap(619,464);home()
+  tap(142,422);tap(280,236);tap(360,236)
+  boot();assert.equal(state().buddies[lead].nick,'小豆')
+  tap(509,483)
+  for(const x of [236,724,480,724,236]){tap(x,310);wait(33)}
+  boot();assert.deepEqual(state().fruit,[4,3,1])
+  tap(817,475)
+  for(const x of [514,514,664,814]){tap(x,383);home()}
+  assert.deepEqual(state().fruit,[2,2,0])
+  assert.equal(state().xp[lead],2)
+  assert.equal(state().buddies[lead].vigor,1)
+  for(let i=0;i<4;i++){
+    tap(680,483);tap(199+i*187,139)
+    tap(661,454) // too early
+    wait(12);tap(661,454)
+    wait(24);tap(661,454)
+    assert.equal(state().step,'practice')
+    wait(23);tap(661,454);home()
+  }
+  assert.deepEqual(state().buddies[lead].stats,[1,1,1,1])
+  assert.equal(state().xp[lead],4)
+  for(let i=0;i<2;i++){wait(26);tap(309,422)}
+  boot();assert.equal(state().buddies[lead].bond,10)
+  tap(851,483);attempt()
+  assert.equal(state().step,'unlock')
+  assert.equal(state().cleared,0)
+}
+console.log('All four partners: loss, orchard, feeding, naming, four drills, affection, reload and rematch OK')
+
+// Petting alone can unlock rescue. A second lethal hit must still end the fight.
+{
+  let data=JSON.stringify({step:'home',square:'chief',team:[0,1],lead:0,level:0,cleared:0,xp:[0,0,0,0],relics:0})
+  const game=create(ctx,k=>k===key?data:null,(k,v)=>{if(k===key)data=v})
+  function tap(x,y){game.draw();game.press(x,y);game.release()}
+  for(let i=0;i<10;i++){tap(309,422);for(let j=0;j<24;j++)game.tick(.05)}
+  assert.equal(JSON.parse(data).buddies[1],undefined)
+  tap(851,483)
+  labels.clear()
+  for(let i=0;i<700;i++){game.tick(.05);game.draw()}
+  assert(labels.has('重击'))
+  assert(labels.has('♥  默契救援  +40'))
+  assert.equal(JSON.parse(data).step,'lost')
+}

@@ -46,7 +46,7 @@ for(let id=0;id<8;id++){
 const ctx=new Proxy({globalAlpha:1,createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})})
 const seen=new Set()
 for(let level=0;level<4;level++){
- const save={step:'fight',team:[level],lead:level,level,xp:[0,0,0,0],cleared:level}
+ const save={step:'fight',team:[level],lead:level,level,xp:[2,2,2,2],cleared:level}
  let poses=[]
  const game=createTrail(ctx,()=>JSON.stringify(save),()=>{},undefined,{
    background:ctx,foreground:ctx,skeleton(...p){poses.push(p);seen.add(p[5]);return true}
