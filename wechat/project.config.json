@@ -1,6 +1,6 @@
 {
   "compileType":"game",
-  "appid":"touristappid",
+  "appid":"wx2e45efa58709fd5d",
   "projectname":"EchoTrail",
   "setting":{"es6":true,"minified":false},
   "packOptions":{"ignore":[]}
