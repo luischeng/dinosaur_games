@@ -590,6 +590,74 @@ function createTrail(g    , read                   , write                      
    ['今天，广场上贴出了一张征召名单。','我踮起脚，才看到第三行。','是我的名字。','可是……我想当面包师呀。','明早要烤的脚印面包，面团我都揉好了。'],
    ['嘘，巡逻队又来了。我们得快点写。','我们想自己决定长大后做什么。','也想让被抓走的邻居回家。','你愿意来帮帮我们吗？','信纸下面藏着一扇门。记住那枚三趾脚印！']
  ]
+ // 小面包师的字。每两个十六进制数是一对笔尖坐标，空格表示提笔。
+ const pencil                      ={
+ 第:'4024 3262 4355 9074 92e2 b2c4 25c5c8 38c8 382bdbccba 297b 747e 7a5c1e',
+ 三:'32c2 46b6 1ded',行:'5115 551a 374e 82d2 76f6 b6be9d',
+ 今:'71642507 7194e7 7687 29d98e',天:'32c2 16e6 72755a1e 879bde',
+ 广:'7183 23e3 232a0e',场:'313a 0565 0c69 71c167e7dfbf 975b b78d6e',
+ 上:'707d 76d6 0dfd',贴:'121a 12525a 364a1e 496d 9097 94e4 777e 77d7dd7d',
+ 出:'717d 14277c 2777d7d4 191dedE9',了:'21d1767e5d',一:'17e6',
+ 张:'11515414 1428584e2d 818ebc 67e7 d294 98ee',
+ 征:'4115 551a 474e 72e2 b2bd b7e7 787d 5ded',
+ 召:'21d1c695 514425 292e 29d9de2e',名:'6116 43c3974b0c 4658 595e 59d9de5e',
+ 单:'3244 a4c1 252a 25d5da2a 27d7 0cfc 757f',
+ 我:'6223 06e6 434e2c 1967 8097bcdeef d286 da7e',
+ 踮:'1115 11414515 353c 3767 181d 0e5b 9092 72e2 727a5e b4b8 a6e6 898e 89d9de8e',
+ 起:'414a 1353 0666 4969 285b8ded 270e 81d1d6 86d6 868bbcecE9',
+ 脚:'111a0e 11414e3d 1444 1848 7176 5383 5686 765b9a 899b b1be b1e1eaca',
+ 才:'15e5 a1ae7d 954b1c',看:'c122 14d4 06e6 7257290a 494e 49d9de4e 4bdB 4ddD',
+ 到:'1161 411665 4667 464d 1979 0e7c 949a d1debd',
+ 是:'3137 31c1c737 34c4 19e9 797d 7bdB 4b8ded 4a2e',
+ 的:'4114 151d 15656d1d 1969 9067 83e3debd 879a',
+ 字:'7182 2416 24e4c6 46b6797e5d 0afa',
+ 可:'11e1 252b 25858b2b c1ce9d',
+ 想:'4149 1373 343717 4456 8189 81d1d989 84d4 86d6 2b1e 5b6eaecc 8b9c cbec',
+ 当:'7176 2335 a5c2 26d6de2e 4ada',
+ 面:'11e1 8154 141e 14e4ee1e 545e a4ae 57a7 5aaa',
+ 包:'5106 33e3dbbe 36868939 363dbcEdf9',
+ 师:'1218 515a3e 61e1 777c 77e7ecdb a2ae',
+ 呀:'121a 12424a1a 61e1 737777 67f7 b1be9d a7794c',
+ 明:'121b 12525b1b 1656 818b6e 81d1debd 85d5 89d9',
+ 早:'2127 21c1c727 24c4 0afa 777e',
+ 要:'11e1 1417 14e4e717 5257 a2a7 09e9 775bce b99b6d1e',
+ 烤:'313a0e 0326 5346 395c a0a5 73c3 55e5 d1684a 88e8 887adbce9e',
+ 印:'6113 131c69 1666 828e 82e2ebaa',
+ 团:'111e 11e1ee1e 36c6 939c7b 963a',
+ 都:'5156 1464 0868 91580a 484e 48787e4e 4b7b a1ae a1e1c6e9ebcb',
+ 揉:'313e1d 0565 0a68 71d1a4 8394 65e5c7 a5a889 9559 6aea a8ae a95e b9ee',
+ 好:'411873 0565 555b1e 71e1969e7d 68e8',
+ 个:'712608 71b4e6 777e',去:'7177 33c3 17e7 772dcd b9ee',
+ 小:'717e5d 351a b5ea',恐:'1161 3137 0866 818658 81c1c7e7e5 94b6 2b1d 5a6eaecc 8a9c cbed',
+ 龙:'15e5 6159390e 919c9edeec d8ab6e a1c3'
+ }
+ function inkLine(value       ,page       ,line       ,x       ,y       ,size       ,inkColor       ){
+   g.save()
+   g.fillStyle=g.strokeStyle=inkColor
+   g.lineJoin=g.lineCap='round'
+   g.textAlign='center';g.textBaseline='middle'
+   g.font=size+'px '+['serif','sans-serif','sans-serif'][page]
+   for(let i=0;i<value.length;i++){
+     const ch=value[i],seed=i*19.7+line*5.1
+     g.save()
+     g.translate(x+(i+.5)*size,y+(page===1?2.3:page===2?.85:0)*sin(seed))
+     if(page===2)g.transform(1,0,-.155,1,0,0)
+     if(page===1)g.rotate(sin(seed*3.4)*.092)
+     const glyph=page===1&&pencil[ch]
+     if(glyph){
+       const k=size*(1+.055*sin(seed*7))/18
+       g.scale(k,k);g.translate(-7.5,-7.5)
+       g.lineWidth=1.38
+       for(const stroke of glyph.split(' ')){
+         g.beginPath()
+         for(let j=0;j<stroke.length;j+=2)g.lineTo(parseInt(stroke[j],16),parseInt(stroke[j+1],16))
+         g.stroke()
+       }
+     }else g.fillText(ch,0,0)
+     g.restore()
+   }
+   g.restore()
+ }
  function prologue(p       ){
    const sky=g.createLinearGradient(0,0,0,540)
    sky.addColorStop(0,'#204888');sky.addColorStop(.55,'#749ccc');sky.addColorStop(1,'#ffca98')
@@ -660,17 +728,29 @@ function createTrail(g    , read                   , write                      
    box(-329,-211,658,430,'#ad7049',18,4)
    box(-329,-218,658,430,cream,18,3)
    box(-313,-202,626,397,'#fff9df',10,1)
-   txt(['来自另一个时空','第三行','写在纸边的话'][page],0,-165,29,'#924121')
+   const pen=['#21435a','#873e26','#16604e'][page]
+   const title=['来自另一个时空','第三行','写在纸边的话'][page]
+   inkLine(title,page,6,-title.length*16,-165,32,pen)
    txt((page+1)+' / 3',252,-165,18,'#985531')
    for(let i=0;i<lines.length;i++){
      const y=-112+i*46
      box(-279,y+20,558,1,'#caac7666')
-     g.textAlign='left';g.textBaseline='middle';g.font=(page===1?'bold ':'')+'24px sans-serif'
-     g.fillStyle=['#21435a','#925034','#226052'][page]
-     g.fillText(lines[i].slice(0,Math.max(0,count)),-268,y)
+     const size=Math.min([26,29,25][page],548/lines[i].length)
+     inkLine(lines[i].slice(0,Math.max(0,count)),page,i,-273+(page===1?sin(i*3.8)*7:0),y,size,pen)
      count-=lines[i].length+3
    }
-   if(ready)txt(['恐龙国的居民们','一个明早想去烤面包的小恐龙','大家一起按下了爪印'][page],127,129,19,'#985531')
+   if(ready){
+     const sign=['恐龙国的居民们','一个明早想去烤面包的小恐龙','大家一起按下了爪印'][page]
+     if(page===1){
+       g.save();g.translate(-195,136);g.rotate(-.15)
+       dot(0,0,42,22,'#ffc468',2)
+       dot(0,5,9,6,'#ac592b')
+       for(let j=-1;j<=1;j++)dot(j*10,-7+Math.abs(j)*3,3,5,'#ac592b',0,j*.45)
+       for(const j of [-1,1])dot(26*j,-4,3,9,'#ffe7a5',0,.36)
+       g.restore()
+     }
+     inkLine(sign,page,7,272-sign.length*21,133,21,pen)
+   }
    g.restore()
    if(page===2&&ready){
      const radius=39+sin(t*4)*3
