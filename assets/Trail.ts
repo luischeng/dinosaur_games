@@ -9,7 +9,8 @@ const tips=['机器人要交出龙蛋了！红区亮起时闪避。','先打带�
 const wins=['拦下了运蛋队！带这些蛋去找家人吧。','黑雾散去，青小豆送来了第二颗伙伴蛋。','刺龙战队恢复自由，把恐龙战车交给了你。','战车归队，弹药补满！获得两件进阶神器。']
 const key='echo-trail-v1'
 export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:string)=>void, audio?:(id:string)=>void, art:Record<string,any>={}){
- let s:Save={step:'mail',level:0,team:[],lead:0,cleared:0,xp:[0,0,0,0],relics:0}
+ const fresh=():Save=>({step:'mail',level:0,team:[],lead:0,cleared:0,xp:[0,0,0,0],relics:0})
+ let s=fresh(), confirming=false, resetFailed=false
  let error=false
  try {const old=JSON.parse(read(key)||'null'); if(old&&Array.isArray(old.team)&&old.xp&&levels[old.level])s=old}catch{error=true}
  let t=0, time=0, paused=false, hp=100, enemy:Enemy[]=[], target=0, cycle=0, delay=0, weak=0, dodge=0, skill=0, support=0, strike=0, jump=0, hit=0, climb=0, move=0, px=160, hint='', flash=0, turn=0
@@ -27,6 +28,22 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  const save=()=>{try{write(key,JSON.stringify(s));error=false}catch{error=true}}
  const go=(p:string)=>{s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);sparks=[]}
  const msg=(v:string)=>{hint=v;flash=1.2}
+ function restart(){
+   const next=fresh(), encoded=JSON.stringify(next)
+   try{
+     write(key,encoded)
+     if(read(key)!==encoded)throw Error('Save verification failed')
+   }catch{
+     resetFailed=true
+     return
+   }
+   s=next
+   confirming=resetFailed=paused=error=false
+   enemy=[];sparks=[];buttons=[]
+   t=time=climb=move=flash=target=cycle=delay=weak=dodge=skill=support=strike=jump=hit=turn=aim=0
+   hp=100;px=160;hint=''
+   music()
+ }
  function start(){
    enemy=foes[s.level].map((name,i,a)=>{
      const max=i===a.length-1?[155,210,310,515][s.level]:65
@@ -70,7 +87,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    }
  }
  function act(k:string){
-   if(paused||s.step!=='fight')return
+   if(paused||confirming||s.step!=='fight')return
    if(k==='jump'&&jump<=0){jump=.68;sound('jump')}
    if(k==='dodge'&&dodge<=0){dodge=2;sound('dodge');msg('闪避！')}
    if(k==='skill'&&skill<=0){
@@ -84,7 +101,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(k==='help'&&s.team.length>1&&support<=0){support=7;msg('伙伴支援！');damage(42,true)}
  }
  function tick(dt:number){
-   if(paused)return
+   if(paused||confirming)return
    dt=Math.min(.08,Math.max(0,dt));t+=dt;time+=dt;flash-=dt
    if(s.step==='fall'&&time>=1&&time-dt<1)sound('crash')
    if(s.step==='fall'&&time>=3){climb=0;go('climb')}
@@ -643,9 +660,24 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
        music();sound('tap')
      },muted?'#adc1cb':'#9df3cb',48)
    }
+   if(paused||p!=='fight'&&p!=='mail'){
+     btn('重新开始',paused?480:132,paused?440:137,paused?236:160,()=>{
+       confirming=true;resetFailed=false;buttons=[];move=0
+     },cream,52)
+   }
+   if(confirming){
+     buttons=[]
+     box(0,0,960,540,'#071926cc')
+     box(185,115,590,310,cream,24,5)
+     txt('从头开始冒险？',480,173,33,ink)
+     txt('将清除这台设备上的伙伴、等级、神器和通关进度。',480,232,21,ink)
+     txt(resetFailed?'未能确认存档已重置，请重试。':'清除后无法恢复，声音设置会保留。',480,276,21,'#aa3925')
+     btn('取消',353,355,198,()=>{confirming=false;buttons=[]},'#a8e6da')
+     btn('确认清除',607,355,198,restart,'#ff9379')
+   }
    if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
  }
- function pause(){move=0;if(s.step==='fight'){paused=true;buttons=[]}if(audio)audio('off')}
+ function pause(){confirming=false;buttons=[];move=0;if(s.step==='fight'){paused=true;buttons=[]}if(audio)audio('off')}
  if(s.step==='fight')start()
  return {tick,draw,pause,show:music,act,release:()=>move=0,press(x:number,y:number){
    if(!unlocked){unlocked=true;music()}

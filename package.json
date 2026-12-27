@@ -2,5 +2,5 @@
   "name": "echo-trail",
   "uuid": "ea0692ec-dad3-4c47-98c5-907053ae62d6",
   "creator": {"version":"3.8.6"},
-  "scripts": {"build:preview":"node build.mjs","test":"node test.cjs && node audio-test.cjs && node art-test.cjs && node rig-test.mjs"}
+  "scripts": {"build:preview":"node build.mjs","test":"node test.cjs && node audio-test.cjs && node art-test.cjs && node rig-test.mjs && node reset-test.cjs"}
 }
