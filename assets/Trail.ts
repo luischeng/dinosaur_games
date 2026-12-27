@@ -1,10 +1,11 @@
+import { knees, motion } from './Motion'
 type Save = {step:string, level:number, team:number[], lead:number, cleared:number, xp:number[], relics:number}
 type Enemy = {name:string, hp:number, max:number, x:number}
 const names=['霸王龙','梁龙','原角龙','甲龙']
 const colors=['#6dd671','#53cbd8','#ff9960','#c9a2ff']
 const levels=['破壳广场','豆豆农场','荒野公路','悬崖吊桥']
 const foes=[['机械兵','小机器人'],['豆子炸弹','射豆机','青小豆'],['恐龙战队','刺龙老大'],['弹簧袋鼠龙']]
-const tips=['机器人要交出龙蛋了！红区亮起时闪避。','先点豆子炸弹，趁它爆炸前击破！','刺龙正面有尖甲，躲过冲锋再放绝招。','它要把蛋送去机械部队！等袋鼠龙落地再反击。']
+const tips=['机器人要交出龙蛋了！红区亮起时闪避。','先打带引信的豆子炸弹，爆炸会波及后排！','刺龙正面有尖甲，躲过冲锋再放绝招。','它要把蛋送去机械部队！等袋鼠龙落地再反击。']
 const wins=['拦下了运蛋队！带这些蛋去找家人吧。','黑雾散去，青小豆送来了第二颗伙伴蛋。','刺龙战队恢复自由，把恐龙战车交给了你。','战车归队，弹药补满！获得两件进阶神器。']
 const key='echo-trail-v1'
 export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:string)=>void, audio?:(id:string)=>void, art:Record<string,any>={}){
@@ -59,7 +60,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
        sparks.push({x:a.x-32,y:302,age:0,points})
      }
    })
-   if(e.hp<=0&&e.name==='豆子炸弹'){enemy.forEach(a=>a.hp-=36);msg('连环爆炸！')}
+   if(enemy.some(a=>a.name==='豆子炸弹'&&a.hp<=0)){enemy.forEach(a=>a.hp-=36);msg('连环爆炸！')}
    enemy=enemy.filter(a=>a.hp>0)
    target=Math.max(0,enemy.indexOf(e))
    if(!enemy.length){
@@ -131,42 +132,50 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    dot(x,y,36*k,46*k,cream,4)
    for(const [a,b,r] of [[-13,-19,10],[18,0,11],[-10,21,13]])dot(x+a*k,y+b*k,r*k,r*k,c)
  }
- // Each interval is a lower limb, with a joint at its top centre.
- // Values are normalised to the transparent sprite frame.
- const joints=[
-   [.815,.21,.48,.49,.79], [.875,.36,.495,.495,.60,.60,.716,.716,.85],
-   [.85,.16,.35,.35,.50,.50,.68,.68,.84], [.84,.24,.43,.43,.56,.56,.72,.72,.89],
-   [],[],[.84,.19,.54,.54,.85],[.705,.035,.385,.385,.75]
- ]
+ // Pick animation time from gameplay so pausing and retries cannot drift.
  function puppet(id:number,x:number,y:number,width:number,flip=false){
+   const fight=s.step==='fight',hero=id<4
+   const running=fight&&hero&&(move!==0||Math.abs(enemy[target].x-px-128)>12)
+   const recoil=fight&&!hero?sparks.find(a=>a.age<.3&&Math.abs(a.x+32-x)<18):undefined
+   let clip='idle', clock=t+id*.19
+   if(fight){
+     if(hero){
+       if(hit>0){clip='hurt';clock=.3-hit}
+       else if(skill>3.36){clip='skill';clock=4-skill}
+       else if(jump>0){clip='jump';clock=.68-jump}
+       else if(dodge>1.2){clip='evade';clock=2-dodge}
+       else if(strike>0){clip='attack';clock=.22-strike}
+       else if(running){clip='run';clock=time}
+     }else if(recoil){clip='hurt';clock=recoil.age}
+     else if(cycle<1&&id===7){clip='spring';clock=1-cycle}
+     else if(cycle<.22&&Math.abs(enemy[turn%enemy.length].x-x)<190){clip='attack';clock=.22-cycle}
+   }
+   if(art.skeleton&&art.skeleton(id,x,y,width,flip,clip,clock,paused,g.globalAlpha)){
+     g=art.foreground
+     return true
+   }
    const im=art['unit'+id]
    if(!im)return false
    const h=width*im.height/im.width
-   const fight=s.step==='fight',hero=id<4
-   const running=fight&&hero&&(move!==0||Math.abs(enemy[target].x-px-128)>12)
-   const gait=running?sin(time*16):0
-   const lunge=fight&&hero&&strike>0?sin(strike/.22*Math.PI):0
-   const recoil=fight&&!hero&&sparks.some(a=>a.age<.14&&Math.abs(a.x+32-x)<18)
-   const spring=id===7&&fight&&cycle<1?Math.max(0,sin((1-cycle)*Math.PI*2)):0
-   const lift=running?Math.abs(gait)*6:0
+   const [,rise,lean,neck,head,tail,tip,stride,lift]=motion(id,clip,clock)
+   const rad=Math.PI/180,k=width/320
+   const row=knees[id],pivot=row[0]
    g.save()
-   g.translate(x,y-lift)
+   g.translate(x,y)
    g.scale(flip?-1:1,1)
-   g.rotate(recoil?.095:lunge*.14+gait*.03)
-   g.translate(-width*.5,-h)
-   const row=joints[id]
-   const pivot=row.length?row[0]:1
-   const bend=h*(.014*sin(t*4+id)+.10*spring+.035*lunge)
-   // The torso and lower legs meet with a small overlap at the knees.
-   g.drawImage(im,0,0,im.width,im.height*pivot,0,bend,width,h*pivot)
+   g.translate(0,-h*.38-rise*k)
+   g.rotate(-lean*rad)
+   g.translate(-width*.5,-h*.62)
+   g.drawImage(im,0,0,im.width,im.height*pivot,0,0,width,h*pivot)
    for(let i=1;i<row.length;i+=2){
-     const a=row[i],b=row[i+1],cx=width*(a+b)/2
-     const stride=gait*(i%4===1?1:-1)
+     const a=row[i],b=row[i+1],cx=width*(a+b)/2,sign=i%4===1?1:-1
+     const legH=(1-pivot+.014)*h
+     const dy=rise*k+(cx-width/2)*Math.sin(lean*rad)-Math.max(0,sign*lift)*k
      g.save()
-     g.translate(cx,h*pivot+bend)
-     g.rotate(stride*.43)
+     g.translate(cx,h*pivot)
+     g.rotate((lean-sign*stride)*rad)
      g.drawImage(im,a*im.width,(pivot-.014)*im.height,(b-a)*im.width,(1-pivot+.014)*im.height,
-       a*width-cx,-.014*h,width*(b-a),h*(1-pivot+.014)-bend-Math.max(0,stride)*5)
+       a*width-cx,-.014*h,width*(b-a),Math.max(.45*legH,legH+dy))
      g.restore()
    }
    g.restore()
@@ -255,21 +264,55 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    poly('white',[56,-71,62,-61,68,-71]);dot(21,-71,9,4,'#ff9979')
    g.restore()
  }
+ function peaBomb(x:number,y:number){
+   g.save()
+   g.translate(x,y-50-4*Math.abs(sin(t*5)))
+   g.rotate(.08*sin(t*5))
+   const shell=g.createLinearGradient(-20,-46,21,49)
+   shell.addColorStop(0,'#f5ff74')
+   shell.addColorStop(.48,'#95d819')
+   shell.addColorStop(1,'#236034')
+   for(const a of [-24,19])dot(a,39,18,10,'#245136',3)
+   dot(0,0,48,47,shell,4)
+   dot(-19,-28,15,5,'#ffffbb',0,-.55)
+   dot(23,-26,6,5,'#dcff68')
+   for(const i of [-24,9]){
+     dot(i,-3,12,15,cream,3)
+     dot(i-4,-4,6,10,ink)
+     dot(i-6,-7,2,3,'white')
+     g.save();g.translate(i,-17);g.rotate(i<0?.45:-.45)
+     box(-15,-3,30,7,ink,3);g.restore()
+   }
+   box(-20,16,26,8,ink,4)
+   for(let i=0;i<3;i++)box(-18+i*7,17,6,5,cream,1)
+   dot(-14,-45,20,8,'#4ea321',3,.37)
+   dot(24,-46,18,8,'#74c515',3,-.5)
+   box(-8,-55,28,15,'#66728a',4,3)
+   box(-6,-53,19,4,'#ddd6bc',2)
+   for(let i=0;i<7;i++){
+     const u=i/6
+     dot(6+33*u,-56-13*sin(u*2.4),4,5,i%2?gold:'#81422d',1)
+   }
+   burst(41,-65,15+4*sin(27*t),'#ff5315')
+   burst(41,-65,10+2*sin(27*t),gold)
+   dot(41,-65,4,4,'white')
+   g.restore()
+ }
  function robot(x:number,y:number,pea:boolean,bomb:boolean,small=false){
-   if(!bomb&&puppet(pea?5:4,x,y,(pea?150:108)*(small?.79:1)))return
+   if(bomb)return peaBomb(x,y)
+   if(puppet(pea?5:4,x,y,(pea?150:108)*(small?.79:1)))return
    const c=pea?'#a5db50':'#ffad47'
    dot(x,y-14,35,14,ink)
    for(let i=-1;i<=1;i++)dot(x+i*19,y-11,6,6,'#7a8dae')
    y+=sin(t*6+x)*4
    box(x-4,y-117,8,34,ink);dot(x,y-119,10,10,'#ff6064',3)
-   box(x-49,y-100,98,82,c,bomb?40:20,5)
+   box(x-49,y-100,98,82,c,20,5)
    box(x-42,y-85,75,37,ink,16)
    box(x-26,y-96,51,5,'#fff2a5',2)
    for(let m=0;m<3;m++)box(x-16+m*11,y-40,6,12,ink,2)
-   if(pea&&!bomb){dot(x-5,y-111,18,8,'#8ad83a',3,.4);dot(x+18,y-111,17,8,'#78bd39',3,-.5)}
-   if(bomb)poly(gold,[x-8,y-125,x+5,y-143,x+6,y-128,x+20,y-131,x+9,y-115],2)
+   if(pea){dot(x-5,y-111,18,8,'#8ad83a',3,.4);dot(x+18,y-111,17,8,'#78bd39',3,-.5)}
    for(const i of [-22,12])dot(x+i,y-66,6,11,'#ff6267')
-   if(pea&&!bomb)box(x-80,y-55,45,29,c,8,4)
+   if(pea)box(x-80,y-55,45,29,c,8,4)
    if(!pea)for(const a of [-53,53])box(x+a-12,y-60,24,35,'#a2b9cf',8,4)
  }
  function car(x:number,y:number){
@@ -411,7 +454,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    const x=Math.max(88,px-34-(dodge>1.05?64:0)+(strike>0?25*sin(strike/.22*Math.PI):0)),y=377-(jump>0?108*sin(jump*Math.PI/.68):0)
    dot(px,383,70,10,'#14334355')
    if(dodge>1.05){
-     g.save();g.globalAlpha=.25;dragon(lead,x+44,y,.91);g.restore()
+     const layer=g;layer.save();layer.globalAlpha=.25;dragon(lead,x+44,y,.91);layer.restore()
      for(let i=0;i<4;i++)box(x+32,y-91+i*19,46+i*11,5,'#aefcff',3)
    }
    dragon(lead,x,y,.91)
@@ -475,6 +518,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    pad(849,56,'skill',['咬击','横扫','突进','尾锤'][lead],gold,skill,4)
  }
  function draw(){
+   if(art.background)g=art.background
    buttons=[];g.lineJoin='round'
    const p=s.step,l=s.level
    backdrop(l)

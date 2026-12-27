@@ -1,0 +1,12 @@
+unit7.png
+size: 320,378
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+unit7
+  rotate: false
+  xy: 0, 0
+  size: 320, 378
+  orig: 320, 378
+  offset: 0, 0
+  index: -1

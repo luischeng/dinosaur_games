@@ -1,0 +1,12 @@
+unit5.png
+size: 320,257
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+unit5
+  rotate: false
+  xy: 0, 0
+  size: 320, 257
+  orig: 320, 257
+  offset: 0, 0
+  index: -1

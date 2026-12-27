@@ -1,0 +1,12 @@
+unit6.png
+size: 320,280
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+unit6
+  rotate: false
+  xy: 0, 0
+  size: 320, 280
+  orig: 320, 280
+  offset: 0, 0
+  index: -1
