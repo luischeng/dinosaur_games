@@ -1,7 +1,8 @@
+const sound = require('./sound.js')(()=>wx.createInnerAudioContext())
 const createTrail = require('./trail.js')
 const screen = wx.createCanvas()
 const ctx = screen.getContext('2d')
-const game = createTrail(ctx, k => wx.getStorageSync(k), (k,v) => wx.setStorageSync(k,v))
+const game = createTrail(ctx, k => wx.getStorageSync(k), (k,v) => wx.setStorageSync(k,v),sound)
 let scale, left, top, last=0, running=true
 function resize(){
   const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
@@ -24,7 +25,7 @@ wx.onTouchStart(e=>{for(const a of e.changedTouches||e.touches)game.press((a.cli
 wx.onTouchEnd(game.release)
 wx.onTouchCancel(game.release)
 wx.onHide(()=>{game.pause();running=false})
-wx.onShow(()=>{last=0;running=true})
+wx.onShow(()=>{game.show();last=0;running=true})
 function frame(){
   const now=Date.now()
   if(running&&now-last>=30){

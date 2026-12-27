@@ -7,14 +7,23 @@ const foes=[['机械兵','小机器人'],['豆子炸弹','射豆机','青小豆'
 const tips=['机器人要交出龙蛋了！红区亮起时闪避。','先点豆子炸弹，趁它爆炸前击破！','刺龙正面有尖甲，躲过冲锋再放绝招。','它要把蛋送去机械部队！等袋鼠龙落地再反击。']
 const wins=['拦下了运蛋队！带这些蛋去找家人吧。','黑雾散去，青小豆送来了第二颗伙伴蛋。','刺龙战队恢复自由，把恐龙战车交给了你。','战车归队，弹药补满！获得两件进阶神器。']
 const key='echo-trail-v1'
-function createTrail(g    , read                   , write                          ){
+function createTrail(g    , read                   , write                          , audio                   ){
  let s     ={step:'mail',level:0,team:[],lead:0,cleared:0,xp:[0,0,0,0],relics:0}
  let error=false
  try {const old=JSON.parse(read(key)||'null'); if(old&&Array.isArray(old.team)&&old.xp&&levels[old.level])s=old}catch{error=true}
  let t=0, time=0, paused=false, hp=100, enemy        =[], target=0, cycle=0, delay=0, weak=0, dodge=0, skill=0, support=0, strike=0, jump=0, hit=0, climb=0, move=0, px=160, hint='', flash=0, turn=0
  let buttons                                              =[]
+ let unlocked=false, muted=false
+ try{muted=read('echo-muted')==='1'}catch{}
+ const sound=(id       )=>{if(audio&&unlocked&&!muted&&!paused)audio(id)}
+ function music(){
+   if(!audio||!unlocked)return
+   audio(muted||paused||['lost','won','crane','choose'].includes(s.step)?'off':s.step==='fight'?'battle':'valley')
+ }
+ const cues                      ={won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
+ let sparks                                                    =[]
  const save=()=>{try{write(key,JSON.stringify(s));error=false}catch{error=true}}
- const go=(p       )=>{s.step=p;time=0;buttons=[];move=0;paused=false;save()}
+ const go=(p       )=>{s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);sparks=[]}
  const msg=(v       )=>{hint=v;flash=1.2}
  function start(){
    enemy=foes[s.level].map((name,i,a)=>{
@@ -41,9 +50,13 @@ function createTrail(g    , read                   , write                      
  function damage(n       ,all=false){
    const e=enemy[target]
    if(!e)return
-   strike=.22
+   strike=.22; sound(n>12?"power":"hit")
    enemy.forEach(a=>{
-     if(a===e||all)a.hp-=Math.ceil(n*(weak>0?1.8:s.level===2?.55:1))
+     if(a===e||all){
+       const points=Math.ceil(n*(weak>0?1.8:s.level===2?.55:1))
+       a.hp-=points
+       sparks.push({x:a.x-32,y:302,age:0,points})
+     }
    })
    if(e.hp<=0&&e.name==='豆子炸弹'){enemy.forEach(a=>a.hp-=36);msg('连环爆炸！')}
    enemy=enemy.filter(a=>a.hp>0)
@@ -56,8 +69,8 @@ function createTrail(g    , read                   , write                      
  }
  function act(k       ){
    if(paused||s.step!=='fight')return
-   if(k==='jump'&&jump<=0)jump=.68
-   if(k==='dodge'&&dodge<=0){dodge=2;msg('闪避！')}
+   if(k==='jump'&&jump<=0){jump=.68;sound('jump')}
+   if(k==='dodge'&&dodge<=0){dodge=2;sound('dodge');msg('闪避！')}
    if(k==='skill'&&skill<=0){
      skill=4
      if(s.lead===0&&cycle<=1){cycle=3;weak=1.3}
@@ -71,6 +84,7 @@ function createTrail(g    , read                   , write                      
  function tick(dt       ){
    if(paused)return
    dt=Math.min(.08,Math.max(0,dt));t+=dt;time+=dt;flash-=dt
+   if(s.step==='fall'&&time>=1&&time-dt<1)sound('crash')
    if(s.step==='fall'&&time>=3){climb=0;go('climb')}
    if(s.step==='lower'&&time>=2)go(s.team.length<3?'choose':'lift')
    if(s.step==='raising'&&time>=2)finish()
@@ -78,10 +92,12 @@ function createTrail(g    , read                   , write                      
    delay-=dt;weak-=dt;dodge-=dt;skill-=dt;support-=dt;strike-=dt;jump-=dt;hit-=dt
    const distance=enemy[target].x-px
    px=Math.min(648,Math.max(86,px+dt*(move?move*290:Math.max(-215,Math.min(215,(distance-128)*7)))))
+   sparks=sparks.filter(a=>(a.age+=dt)<.57)
    cycle-=dt
+   if(cycle<=1&&cycle+dt>1)sound('warn')
    if(cycle<=0){
      if(dodge>1.05||(jump>.12&&jump<.59&&s.level!==3))msg('漂亮！现在反击')
-     else {hp-=[24,26,29,34][s.level];hit=.3;msg('受伤了！红区亮起时闪避')}
+     else {hp-=[24,26,29,34][s.level];hit=.3;sound("hurt");msg('受伤了！红区亮起时闪避')}
      if(hp<=0){go('lost');return}
      turn++;weak=1.45;cycle=[3.9,3.35,3.1,2.85][s.level]
    }
@@ -105,6 +121,8 @@ function createTrail(g    , read                   , write                      
  }
  function btn(label       ,x       ,y       ,w       ,fn         ,c=gold,h=60){
    box(x-w/2,y-h/2+5,w,h,ink,20);box(x-w/2,y-h/2,w,h,c,20,3)
+   box(x-w/2+9,y-h/2+4,w-18,7,'#ffffff73',4)
+   box(x-w/2+7,y+h/2-10,w-14,6,'#58332a26',3)
    txt(label,x,y,22,ink);zone(x,y,w,h,fn)
  }
  function zone(x       ,y       ,w       ,h       ,fn         ){buttons.push([x,y,w,h,fn])}
@@ -115,22 +133,40 @@ function createTrail(g    , read                   , write                      
  function dragon(id       ,x       ,y       ,size=1,face=1){
    g.save();g.translate(x,y);g.scale(size*face,size)
    const c=colors[id]||'#eb8050',long=id===1,arm=id===3||id===4,ear=id===5
-   const bob=sin(t*5+x*.01)*3
+   const run=s.step==='fight'&&face===1&&(move||Math.abs(enemy[target].x-px-128)>12)
+   const bob=sin(t*5+x*.01)*3-(run?Math.abs(sin(t*15))*7:0)
    if(ear)for(let i=0;i<4;i++)dot(0,-7-i*8,23,6,'#adcede',3)
-   for(const a of [-25,16])box(a-10,-35,32,ear?13:34,c,10,4)
+   for(const a of [-25,16]){
+     const leg=a-10+(run?Math.sign(a)*sin(t*15)*12:0)
+     box(leg,-35,32,ear?13:34,c,10,4)
+     if(!ear)for(const j of [13,22])dot(leg+j,-5,4,4,cream)
+   }
    g.translate(0,bob-(ear?15:0))
    poly(c,[-18,-62,-68,-48,-108,-69,-88,-32,-23,-15],4)
    if(arm)dot(-102,-63,18,18,'#7b81aa',4)
    for(let i=0;i<5;i++)poly(arm?gold:'#268879',[-59+i*18,-52-i*5,-55+i*18,-(arm?101:79)-i*4,-30+i*18,-60],3)
    dot(-6,-51,54,40,c,4);dot(4,-40,32,23,cream)
-   if(arm)dot(-19,-67,43,27,'#6e6ba5',4)
+   if(arm){
+     dot(-19,-67,43,27,'#6e6ba5',4)
+     for(let i=0;i<3;i++)dot(-43+i*24,-68,10,13,'#9999cc',2)
+   }else for(let i=0;i<3;i++)dot(-39+i*14,-57-i*5,5,8,'#12465e42',0,-.25)
+   if(face===1){
+     poly('#f5453d',[22,-73,-39,-88+sin(t*8)*6,-27,-70,-49,-62,15,-55],3)
+     box(3,-69,48,17,'#ed4d36',8,3)
+     dot(14,-61,6,6,gold,2)
+   }
+   dot(25,-41,15,8,c,3,-.5)
+   if(ear)dot(42,-42,17,18,'#f34939',4)
    if(long)box(12,-143,34,103,c,17,4)
    g.translate(0,long?-58:0)
    if(ear)for(const a of [7,35])dot(a,-129,13,38,c,4,-.3)
    if(id===2)dot(13,-88,32,44,'#eb6748',4)
    box(6,-116,80,66,c,25,4)
+   box(19,-111,39,6,'#ffffff70',3)
    if(id===2)poly(cream,[57,-111,78,-139,75,-108],3)
-   dot(33,-91,14,17,'white',3);dot(37,-90,8,12,ink);dot(39,-96,3,4,'white')
+   if((t+x*.002)%3.6<.12)box(22,-92,24,4,ink,2)
+   else {dot(33,-91,14,17,'white',3);dot(37,-90,8,12,ink);dot(39,-96,3,4,'white')}
+   if(face<0&&id>3)poly(ink,[12,-115,48,-103,48,-97,10,-108])
    dot(72,-87,3,4,ink);box(49,-71,36,5,ink,2)
    poly('white',[56,-71,62,-61,68,-71]);dot(21,-71,9,4,'#ff9979')
    g.restore()
@@ -138,9 +174,15 @@ function createTrail(g    , read                   , write                      
  function robot(x       ,y       ,pea        ,bomb        ){
    const c=pea?'#a5db50':'#ffad47'
    dot(x,y-14,35,14,ink)
+   for(let i=-1;i<=1;i++)dot(x+i*19,y-11,6,6,'#7a8dae')
+   y+=sin(t*6+x)*4
    box(x-4,y-117,8,34,ink);dot(x,y-119,10,10,'#ff6064',3)
    box(x-49,y-100,98,82,c,bomb?40:20,5)
    box(x-42,y-85,75,37,ink,16)
+   box(x-26,y-96,51,5,'#fff2a5',2)
+   for(let m=0;m<3;m++)box(x-16+m*11,y-40,6,12,ink,2)
+   if(pea&&!bomb){dot(x-5,y-111,18,8,'#8ad83a',3,.4);dot(x+18,y-111,17,8,'#78bd39',3,-.5)}
+   if(bomb)poly(gold,[x-8,y-125,x+5,y-143,x+6,y-128,x+20,y-131,x+9,y-115],2)
    for(const i of [-22,12])dot(x+i,y-66,6,11,'#ff6267')
    if(pea&&!bomb)box(x-80,y-55,45,29,c,8,4)
    if(!pea)for(const a of [-53,53])box(x+a-12,y-60,24,35,'#a2b9cf',8,4)
@@ -149,6 +191,25 @@ function createTrail(g    , read                   , write                      
    box(x-55,y-77,96,57,'#7fdce3',16,4);box(x-81,y-53,162,42,'#ff8741',13,5)
    for(const a of [-48,48]){dot(x+a,y-15,23,23,ink);dot(x+a,y-15,11,11,gold)}
    poly(gold,[x-12,y-50,x+15,y-50,x-1,y-36,x+12,y-36,x-12,y-17,x-4,y-33,x-17,y-33])
+ }
+ function burst(x       ,y       ,r       ,c       ){
+   const v         =[]
+   for(let i=0;i<16;i++){
+     const reach=i%2?r*.34:r
+     v.push(x+Math.cos(i*Math.PI/8)*reach,y+sin(i*Math.PI/8)*reach)
+   }
+   poly(c,v)
+ }
+ function leaves(x       ,y       ,k       ){
+   g.save();g.translate(x,y);g.scale(k,Math.abs(k))
+   for(let i=0;i<6;i++){
+     g.save();g.rotate(i*.38-.45+sin(t*2+i)*.04)
+     const h=116+i%3*29
+     poly(['#125464','#15706b','#1b9c76'][i%3],[0,0,-18,-h*.5,-14,-h*.78,0,-h,21,-h*.6,11,-h*.54,23,-h*.49,17,-h*.2],2)
+     poly('#69d879',[0,-10,0,-h+20,5,-h*.46])
+     g.restore()
+   }
+   g.restore()
  }
  function backdrop(l       ){
    const sky=g.createLinearGradient(0,0,0,420)
@@ -164,7 +225,27 @@ function createTrail(g    , read                   , write                      
      poly(['#5bafae','#6db49b','#d26850','#8682a3'][l],[x-160,400,x,y,x+55,y+15,x+160,400])
      poly('#ffffff32',[x,y,x+55,y+15,x+160,400,x+34,316])
    }
-   if(l===0){
+   for(let i=0;i<3;i++){
+     const x=(t*27+i*76)%1220-140,y=107+sin(t*2+i)*12+i*24
+     const wing=sin(t*5+i)*12
+     poly('#2c5868aa',[x-29,y-6+wing,x-8,y-3,x,y+3,x+13,y-6,x+25,y+wing-7,x+6,y+2,x+2,y+9,x-9,y+1])
+   }
+   if(l===2){
+     for(const x of [83,315,823]){
+       box(x,244,22,130,'#3a7765',10,3)
+       for(const i of [-1,1]){box(x+11+i*30-7,276+i*14,15,54,'#3a7765',7,3);box(x+11+Math.min(0,i*30),315+i*14,34,14,'#3a7765',5)}
+     }
+     for(let i=0;i<14;i++)poly(i%2?ink:gold,[i*76,365,i*76+40,344,i*76+79,344,i*76+39,365])
+   }
+   if(l===1){
+     for(const x of [120,750]){
+       poly('#ffecb1',[x-36,370,x-17,200,x+17,200,x+39,370],3)
+       g.save();g.translate(x,200);g.rotate(t*.48)
+       for(let j=0;j<4;j++){g.rotate(Math.PI/2);poly(cream,[0,0,0,-83,20,-83,10,-21],3)}
+       dot(0,0,10,10,'#bb5240',3);g.restore()
+     }
+   }
+   if(l===0&&s.step!=='mail'){
      for(const x of [350,610])box(x-26,194,52,192,'#f2bd75',9,4)
      box(304,149,352,53,'#ac6042',18,5);txt('破 壳 广 场',480,174,25)
      for(let i=0;i<9;i++)poly(i%2?gold:'#ff7063',[310+i*39,203,340+i*39,203,325+i*39,225])
@@ -176,6 +257,17 @@ function createTrail(g    , read                   , write                      
    }
    box(0,374,960,166,['#dfaa69','#c69757','#566071','#786278'][l])
    box(0,374,960,12,l<2?'#ace45a':'#ffcf86')
+   if(l===0)for(let i=0;i<12;i++){
+     box(i*96-45,391,91,22,'#f5c582',6)
+     box(i*96,418,91,30,'#efb778',7)
+   }
+   if(l<2){
+     leaves(-12,410,.76);leaves(972,410,-.8)
+     for(let i=0;i<22;i++){
+       const x=(54*i+t*17)%960,y=174+sin(i+t*.7)*65+i%4*31
+       dot(x,y,2,3,'#fff8aaae',0,t+i)
+     }
+   }
    for(let i=0;i<12;i++)box(i*94-23,410+i%2*11,54,7,l===2?cream:'#ffffff39',3)
  }
  function crane(y       ,vehicle=false){
@@ -186,14 +278,18 @@ function createTrail(g    , read                   , write                      
  }
  function battle(){
    const l=s.level,warn=cycle<=1,hop=Math.max(0,Math.min(1,1-cycle)),lead=s.lead
-   if(l===3)crane(170)
+   if(l===3){g.save();g.translate(0,39);g.scale(.81,1);crane(170);g.restore()}
    if(l===2)car(860,372)
    if(!l)for(let i=0;i<3;i++)egg(864+33*i,352,.45)
    box(40,29,258,63,ink,18);txt(names[lead]+'   Lv.'+(s.xp[lead]+1),165,50,20)
    box(56,68,225,12,'#506172',6);box(56,68,hp*2.25,12,'#72ea9a',6)
    txt('0'+(l+1)+'   '+levels[l],480,60,27,cream,6)
    btn('Ⅱ',704,60,75,pause,cream,52)
-   if(warn){box(px-93,365,186,35,'#f53049cc',12,3)}
+   if(warn){
+     dot(px,380,109,22,'#ff253282',4)
+     dot(px,380,102*cycle,18*cycle,'#ffe665')
+     for(let i=0;i<6;i++)poly('#ff5b40',[px-96+i*34,405,px-80+i*34,405,px-72+i*34,394,px-88+i*34,394])
+   }
    enemy.forEach((e,i)=>{
      let x=e.x,y=377
      if(i===turn%enemy.length&&warn){
@@ -201,21 +297,42 @@ function createTrail(g    , read                   , write                      
        else {x+=(px-x)*hop**4;if(l===3)y-=sin(hop*Math.PI)*124}
      }
      dot(e.x,382,65,11,'#18374945')
+     x+=sparks.some(a=>a.age<.15&&a.x===e.x-32)?9:0
      if(l<2)robot(x,y,l===1,e.name==='豆子炸弹')
      else dragon(l+2,x,y,e.name==='恐龙战队'?.77:1,-1)
-     txt(e.name,e.x,l===3?162:211,20,i===target?gold:cream,5)
-     const by=l===3?179:226
+     txt(e.name,e.x,l===3?179:211,20,i===target?gold:cream,5)
+     const by=l===3?194:226
      box(e.x-54,by,108,12,ink,5);box(e.x-51,by+3,102*e.hp/e.max,6,'#ff6863',3)
      if(i===target)poly(gold,[e.x-10,by+16,e.x+10,by+16,e.x,by+28],2)
      zone(e.x,290,146,200,()=>{target=i;move=0})
    })
-   const x=px-(dodge>1.05?64:0)+(strike>0?28:0),y=377-(jump>0?108*sin(jump*Math.PI/.68):0)
-   dot(px,383,70,10,'#14334355');dragon(lead,x,y,.91)
+   const x=px-(l===3?24:0)-(dodge>1.05?64:0)+(strike>0?28:0),y=377-(jump>0?108*sin(jump*Math.PI/.68):0)
+   dot(px,383,70,10,'#14334355')
+   if(dodge>1.05){
+     g.save();g.globalAlpha=.25;dragon(lead,x+44,y,.91);g.restore()
+     for(let i=0;i<4;i++)box(x+32,y-91+i*19,46+i*11,5,'#aefcff',3)
+   }
+   dragon(lead,x,y,.91)
    if(warn)txt('闪避！',px,397,22,cream,4)
-   if(strike>0)txt('✦',x+95,y-76,53,gold,4)
+   for(const a of sparks){
+     const u=a.age/.57,big=a.points>12
+     g.save();g.globalAlpha=1-u*u
+     if(u<.48){
+       burst(a.x,a.y,(big?89:53)*(1-u),big?'#ff9420':gold)
+       burst(a.x,a.y,(big?60:33)*(1-u),'#fffcec')
+     }
+     for(let j=0;j<9;j++){
+       const r=(big?148:82)*u
+       dot(a.x+Math.cos(j*7)*r,a.y+sin(j*7)*r+u*u*28,6,3,j%2?cream:gold,0,j*7)
+     }
+     txt('−'+a.points,a.x+48*u,a.y-20-61*u,big?40:28,big?gold:cream,5)
+     g.restore()
+   }
    if(support>6)dragon(s.team.find(id=>id!==lead) ,x-96,y-12,.63)
    if(hit>0)box(0,0,960,540,'#ff212126')
    txt(warn?'红区！快闪避':weak>0?'弱点暴露，快放绝招！':flash>0?hint:['机械冲锋','豆弹抛射','尖刺冲锋','弹簧重落'][l]+'  ·  '+Math.ceil(cycle)+' 秒',480,119,25,warn?'#ffbabe':cream,6)
+   box(0,422,960,118,'#11283cca')
+   box(0,422,960,3,'#fff3b458')
    btn('◀',80,465,72,()=>move=-1,cream,73);btn('▶',163,465,72,()=>move=1,cream,73)
    if(s.team.length>1)btn(support>0?Math.ceil(support)+'s':'支援',271,465,114,()=>act('help'),'#97e9b4',73)
    btn('跳跃',570,465,114,()=>act('jump'),cream,73)
@@ -229,12 +346,26 @@ function createTrail(g    , read                   , write                      
    const line=(v       )=>{box(55,33,699,59,ink,18);txt(v,404,63,22)}
    const next=(v       ,fn         )=>btn(v,480,463,296,fn)
    if(p==='mail'){
-     dragon(0,114,384,1.1);dragon(1,846,384,1.1,-1)
-     box(215,60,530,337,cream,28,6)
-     txt('恐龙国大冒险',480,115,51,'#147866')
-     txt('一 封 来 自 异 时 空 的 信',480,170,20,'#bc6346')
-     ;['机械兵团要抓我去当兵。','可我想当面包师，面团都揉好了！','你愿意来帮我们吗？'].forEach((v,i)=>txt(v,480,231+39*i,24,ink))
-     txt('—— 破壳广场的小恐龙',537,358,19,'#b46b48')
+     for(let i=0;i<9;i++)dot(i*125,521,128,83,'#197564')
+     for(const x of [150,806])dot(x,433,124,20,'#16384655')
+     dragon(0,137,427,1.62);dragon(1,817,425,1.53,-1)
+     leaves(0,555,1.22);leaves(955,548,-1.18)
+     g.save();g.translate(480,97);g.rotate(-.045)
+     const title='恐龙国大冒险'
+     txt(title,0,9,77,'#bc4b26',17)
+     txt(title,0,0,77,'#ffdb5e',11)
+     txt(title,0,-3,77,'#fff2a4')
+     g.restore()
+     g.save();g.translate(480,294+sin(t*2)*5);g.rotate(.026)
+     box(-193,-104,386,216,'#a55b38',18,5)
+     box(-193,-112,386,216,cream,18,4)
+     box(-66,-124,132,24,'#f3b441cc',4)
+     txt('来自恐龙国的信',0,-70,26,'#a34b2a')
+     ;['机械兵团要抓我去当兵。','可我想当面包师，面团都揉好了！','你愿意来帮我们吗？'].forEach((v,i)=>txt(v,0,-24+37*i,21,ink))
+     dot(155,76,27,27,'#da4830',3)
+     dot(155,82,10,8,cream)
+     for(let i=-1;i<2;i++)dot(155+i*10,67+Math.abs(i)*4,4,6,cream,0,i*.5)
+     g.restore()
      next('接信，打开传送门',()=>go('gate'))
    } else if(p==='gate'){
      box(0,0,960,540,'#152a56aa')
@@ -292,7 +423,7 @@ function createTrail(g    , read                   , write                      
        for(let i=0;i<4;i++){
          const x=325+142*i,y=436-i*56
          box(x-56,y,112,36,i===climb?gold:'#a28271',13,4)
-         if(i===climb){txt('↑',x,y+15,28,ink);zone(x,y,131,96,()=>{if(++climb===4){climb=0;go('brief')}})}
+         if(i===climb){txt('↑',x,y+15,28,ink);zone(x,y,131,96,()=>{sound('climb');if(++climb===4){climb=0;go('brief')}})}
        }
        dragon(s.lead,183+climb*142,469-climb*56,.55)
      }
@@ -310,18 +441,38 @@ function createTrail(g    , read                   , write                      
      txt(l===3?'四关完成！':'第 '+(l+1)+' 关完成！',480,144,36,gold,7)
      next('返回营地',()=>{s.level=Math.min(3,s.cleared);go('camp')})
    }
+   if(['won','born','choose'].includes(p)){
+     for(let i=0;i<52;i++){
+       const y=(i*97+time*106)%520
+       const x=i*193%944+sin(t*4+i)*25
+       dot(x,y,6,2,[cream,gold,'#ef7968','#80f7d1'][i%4],0,t*6+i)
+     }
+   }
    if(paused){
      buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40)
-     btn('继续',480,260,236,()=>{paused=false;buttons=[]})
+     btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      btn('回营地',480,350,236,()=>go('camp'),cream)
+   }
+   if(audio){
+     const by=p==='fight'?146:82
+     const bx=p==='camp'?852:888
+     btn(muted?'静音':'声音',bx,by,100,()=>{
+       muted=!muted
+       try{write('echo-muted',muted?'1':'0')}catch{}
+       music();sound('tap')
+     },muted?'#adc1cb':'#9df3cb',48)
    }
    if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
  }
- function pause(){move=0;if(s.step==='fight'){paused=true;buttons=[]}}
+ function pause(){move=0;if(s.step==='fight'){paused=true;buttons=[]}if(audio)audio('off')}
  if(s.step==='fight')start()
- return {tick,draw,pause,act,release:()=>move=0,press(x       ,y       ){
+ return {tick,draw,pause,show:music,act,release:()=>move=0,press(x       ,y       ){
+   if(!unlocked){unlocked=true;music()}
    const b=buttons.slice().reverse().find(([a,d,w,h])=>Math.abs(x-a)<=w/2&&Math.abs(y-d)<=h/2)
-   if(b)b[4]()
+   if(b){
+     if(s.step!=='fight'&&x<810)sound('tap')
+     b[4]()
+   }
  }}
 }
 

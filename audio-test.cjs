@@ -1,0 +1,42 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const soundBank=require('./wechat/sound.js')
+const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})})
+const active=new Set(),played=[]
+const sound=soundBank(()=>{
+ const player={
+   play(){played.push(this.src)},stop(){},destroy(){active.delete(this)}
+ }
+ active.add(player)
+ return player
+})
+const storage={}
+let game
+function boot(){
+ game=require('./wechat/trail.js')(ctx,k=>storage[k],(k,v)=>storage[k]=v,sound)
+ game.draw()
+}
+function tap(x=480,y=463){game.press(x,y);game.draw()}
+boot()
+assert.equal(active.size,0)
+for(let i=0;i<5;i++)tap()
+tap(165,475);tap()
+for(let i=0;i<55;i++)game.tick(.05)
+tap(705,465);tap(850,465)
+for(const id of ['valley','hatch','battle','hit','warn','dodge','power'])assert(played.includes('audio/'+id+'.mp3'),id)
+game.pause();game.show();game.draw()
+assert.equal(active.size,0)
+tap(480,260)
+assert.equal(played.at(-1),'audio/battle.mp3')
+tap(888,146)
+assert.equal(active.size,0)
+boot();tap(570,465)
+assert.equal(active.size,0)
+tap(888,146)
+assert(active.size>0)
+for(let i=0;i<19;i++){
+ sound('hit');sound('off');assert.equal(active.size,0)
+ sound('valley');sound('tap');sound('off');assert.equal(active.size,0)
+}
+for(const file of played)assert(fs.statSync('wechat/'+file).size>0)
+console.log('Audio triggers, mute persistence, restart and background lifecycle OK')

@@ -3,16 +3,25 @@
 <title>恐龙国大冒险 · 横屏开发预览</title>
 <style>body{margin:0;background:#143343;display:grid;height:100dvh;place-items:center}canvas{width:min(100vw,177.77778dvh);touch-action:none;cursor:pointer}</style>
 <canvas width="960" height="540"></canvas>
+<script src="wechat/sound.js"></script>
 <script src="wechat/trail.js"></script>
 <script>
 const canvas=document.querySelector('canvas')
-const game=createTrail(canvas.getContext('2d'),k=>localStorage.getItem(k),(k,v)=>localStorage.setItem(k,v))
+const sound=soundBank(()=>{
+ const a=new Audio()
+ return {
+  set loop(v){a.loop=v},set volume(v){a.volume=v},set src(v){a.src='wechat/'+v},
+  play(){a.play().catch(()=>{})},stop(){a.pause();a.currentTime=0},
+  destroy(){a.removeAttribute('src');a.load()}
+ }
+})
+const game=createTrail(canvas.getContext('2d'),k=>localStorage.getItem(k),(k,v)=>localStorage.setItem(k,v),sound)
 canvas.onpointerdown=e=>{
  const r=canvas.getBoundingClientRect()
  game.press((e.clientX-r.left)*960/r.width,(e.clientY-r.top)*540/r.height)
 }
 window.onpointerup=window.onpointercancel=game.release
-document.onvisibilitychange=()=>{if(document.hidden)game.pause()}
+document.onvisibilitychange=()=>{if(document.hidden)game.pause();else game.show()}
 let last=0
 function frame(now){
  game.tick((now-last)/1000);last=now;game.draw()
