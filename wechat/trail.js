@@ -56,6 +56,7 @@ function createTrail(g    , read                   , write                      
  let s=fresh(), confirming=false, resetFailed=false
  let error=false
  try {const old=JSON.parse(read(key)||'null'); if(old&&Array.isArray(old.team)&&old.xp&&levels[old.level])s=old}catch{error=true}
+ let evade=0, origin=0, ending=0
  let t=0, time=0, paused=false, hp=100, enemy        =[], target=0, cycle=0, delay=0, weak=0, dodge=0, skill=0, support=0, strike=0, jump=0, hit=0, climb=0, move=0, px=160, hint='', flash=0, turn=0
  let buttons                                              =[]
  let unlocked=false, muted=false
@@ -99,7 +100,7 @@ function createTrail(g    , read                   , write                      
    s=next
    confirming=resetFailed=paused=error=false
    enemy=[];sparks=[];buttons=[]
-   t=time=climb=move=flash=target=cycle=delay=weak=dodge=skill=support=strike=jump=hit=turn=aim=0
+   evade=ending=t=time=climb=move=flash=target=cycle=delay=weak=dodge=skill=support=strike=jump=hit=turn=aim=0
    hp=100;px=160;hint=''
    music()
  }
@@ -108,7 +109,7 @@ function createTrail(g    , read                   , write                      
      const max=i===a.length-1?[155,210,310,515][s.level]:65
      return {name,hp:max,max,x:770-(a.length-1-i)*148}
    })
-   hp=100;px=165;cycle=3.5;delay=target=weak=dodge=skill=support=strike=jump=hit=turn=0
+   evade=ending=0;hp=100;px=165;cycle=3.5;delay=target=weak=dodge=skill=support=strike=jump=hit=turn=0
    go('fight');msg('自动前进和攻击，点敌人切换目标')
  }
  function finish(){
@@ -125,7 +126,12 @@ function createTrail(g    , read                   , write                      
    if(s.team.length===1)s.lead=id
    go('born')
  }
- function damage(n       ,all=false){
+ function victory(){
+   if(s.level===3)go('crane')
+   else if(s.level===1&&s.team.length<2)go('choose')
+   else finish()
+ }
+ function damage(n       ,all=false,windup=0){
    const e=enemy[target]
    if(!e)return
    strike=.22; sound(n>12?"power":"hit")
@@ -133,29 +139,31 @@ function createTrail(g    , read                   , write                      
      if(a===e||all){
        const points=Math.ceil(n*(weak>0?1.8:s.level===2?.55:1))
        a.hp-=points
-       sparks.push({x:a.x-32,y:302,age:0,points})
+       sparks.push({x:a.x-32,y:302,age:-windup,points})
      }
    })
    if(enemy.some(a=>a.name==='豆子炸弹'&&a.hp<=0)){enemy.forEach(a=>a.hp-=36);msg('连环爆炸！')}
    enemy=enemy.filter(a=>a.hp>0)
    target=Math.max(0,enemy.indexOf(e))
    if(!enemy.length){
-     if(s.level===3)go('crane')
-     else if(s.level===1&&s.team.length<2)go('choose')
-     else finish()
+     if(skill>3.36){
+       ending=skill-3.36
+       e.hp=0
+       enemy=[e]
+     }else victory()
    }
  }
  function act(k       ){
-   if(paused||confirming||s.step!=='fight')return
+   if(ending>0||paused||confirming||s.step!=='fight')return
    if(k==='jump'&&jump<=0){jump=.68;sound('jump')}
-   if(k==='dodge'&&dodge<=0){dodge=2;sound('dodge');msg('闪避！')}
+   if(k==='dodge'&&dodge<=0){evade=.95;dodge=2;sound('dodge');msg('闪避！')}
    if(k==='skill'&&skill<=0){
-     aim=enemy[target].x;skill=4
+     origin=px;aim=enemy[target].x;skill=4
      if(s.lead===0&&cycle<=1){cycle=3;weak=1.3}
      if(s.lead===3){dodge=2;if(cycle<=1)weak=1.3}
      if(s.lead===2)px=enemy[target].x-100
      msg(['咬击打断','长尾横扫','迅猛突进','尾锤格挡'][s.lead])
-     damage([34,28,43,33][s.lead],s.lead===1)
+     damage([34,28,43,33][s.lead],s.lead===1,.28)
    }
    if(k==='help'&&s.team.length>1&&support<=0){support=7;msg('伙伴支援！');damage(42,true)}
  }
@@ -170,9 +178,16 @@ function createTrail(g    , read                   , write                      
    if(s.step==='raising'&&time>=2)finish()
    if(s.step!=='fight')return
    delay-=dt;weak-=dt;dodge-=dt;skill-=dt;support-=dt;strike-=dt;jump-=dt;hit-=dt
-   const distance=enemy[target].x-px
-   px=Math.min(648,Math.max(86,px+dt*(move?move*290:Math.max(-215,Math.min(215,(distance-128)*7)))))
    sparks=sparks.filter(a=>(a.age+=dt)<.57)
+   evade-=dt
+   if(ending>0){
+     ending-=dt
+     if(ending<=0)victory()
+     return
+   }
+   const distance=enemy[target].x-px
+   px=Math.min(648,Math.max(86,px+dt*(move?move*290:evade>.43?0:Math.max(-215,Math.min(215,(distance-128)*7)))))
+
    cycle-=dt
    if(cycle<=1&&cycle+dt>1)sound('warn')
    if(cycle<=0){
@@ -211,17 +226,21 @@ function createTrail(g    , read                   , write                      
    for(const [a,b,r] of [[-13,-19,10],[18,0,11],[-10,21,13]])dot(x+a*k,y+b*k,r*k,r*k,c)
  }
  // Pick animation time from gameplay so pausing and retries cannot drift.
+ function ease(v       ){
+   const u=Math.min(1,Math.max(0,v))
+   return u*u*(3-2*u)
+ }
  function puppet(id       ,x       ,y       ,width       ,flip=false){
    const fight=s.step==='fight',hero=id<4
    const running=fight&&hero&&(move!==0||Math.abs(enemy[target].x-px-128)>12)
-   const recoil=fight&&!hero?sparks.find(a=>a.age<.3&&Math.abs(a.x+32-x)<18):undefined
+   const recoil=fight&&!hero?sparks.find(a=>a.age>=0&&a.age<.3&&Math.abs(a.x+32-x)<18):undefined
    let clip='idle', clock=t+id*.19
    if(fight){
      if(hero){
-       if(hit>0){clip='hurt';clock=.3-hit}
+       if(hit>0&&skill<=3.36){clip='hurt';clock=.3-hit}
        else if(skill>3.36){clip='skill';clock=4-skill}
        else if(jump>0){clip='jump';clock=.68-jump}
-       else if(dodge>1.2){clip='evade';clock=2-dodge}
+       else if(evade>0){clip='evade';clock=2-dodge}
        else if(strike>0){clip='attack';clock=.22-strike}
        else if(running){clip='run';clock=time}
      }else if(recoil){clip='hurt';clock=recoil.age}
@@ -244,7 +263,27 @@ function createTrail(g    , read                   , write                      
    g.translate(0,-h*.38-rise*k)
    g.rotate(-lean*rad)
    g.translate(-width*.5,-h*.62)
-   g.drawImage(im,0,0,im.width,im.height*pivot,0,0,width,h*pivot)
+   const torso=()=>g.drawImage(im,0,0,im.width,im.height*pivot,0,0,width,h*pivot)
+   if(clip==='skill'&&id===s.lead&&(id===3||id===1)){
+     // Split the tail at the hip, keeping the original club and markings.
+     const u=clock/.64, hammer=id===3
+     const swing=ease((u-.23)/.21), settle=ease((u-.44)/.35)
+     const angle=(hammer?48:-27)*ease(u/.23)*(1-swing)+(hammer?-51:37)*swing*(1-settle)
+     const hip=hammer?104:127, joint=hammer?96:164
+     const mask=hammer?[0,0,68,0,68,65,104,74,104,117,0,117]:[0,133,106,133,127,145,127,181,0,200]
+     for(const part of [0,1]){
+       g.save()
+       if(part){
+         g.translate(hip*k,joint*k);g.rotate(angle*rad);g.translate(-hip*k,-joint*k)
+       }
+       g.beginPath()
+       // Opposite winding cuts the tail out of the stationary torso.
+       if(!part)g.rect(width,0,-width,h)
+       g.moveTo(0,mask[1]*k)
+       for(let j=2;j<mask.length;j+=2)g.lineTo(mask[j]*k,mask[j+1]*k)
+       g.closePath();g.clip();torso();g.restore()
+     }
+   }else torso()
    for(let i=1;i<row.length;i+=2){
      const a=row[i],b=row[i+1],cx=width*(a+b)/2,sign=i%4===1?1:-1
      const legH=(1-pivot+.014)*h
@@ -288,9 +327,14 @@ function createTrail(g    , read                   , write                      
        poly(i%2?cream:glow,[a-245,b+31,a,b,a-174,b+32])
      }
    }else{
+     if(u<.4375){
+       arc(x+32,y-43,67,-2.4,-2.35+u*7)
+       g.restore()
+       return
+     }
      g.translate(cx,372);g.scale(1,.28)
-     arc(0,0,26+u*234,0,Math.PI*2)
-     arc(0,0,12+u*165,0,Math.PI*2)
+     arc(0,0,26+(u-.44)*390,0,Math.PI*2)
+     arc(0,0,12+(u-.44)*270,0,Math.PI*2)
      g.scale(1,1/.28)
      for(let i=-3;i<=3;i++){
        const a=i*(20+u*47)
@@ -518,7 +562,7 @@ function createTrail(g    , read                   , write                      
        else {x+=(px-x)*hop**4;if(l===3)y-=sin(hop*Math.PI)*88}
      }
      dot(e.x,382,65,11,'#18374945')
-     x+=sparks.some(a=>a.age<.15&&a.x===e.x-32)?9:0
+     x+=sparks.some(a=>a.age>=0&&a.age<.15&&a.x===e.x-32)?9:0
      if(l<2)robot(x,y,l===1,e.name==='豆子炸弹',e.name==='机械兵'||e.name==='青小豆')
      else dragon(l+2,x,y,e.name==='恐龙战队'?.77:1,-1)
      const barX=l===3?780:e.x
@@ -529,16 +573,37 @@ function createTrail(g    , read                   , write                      
      if(i===target&&l!==3)poly(gold,[e.x-10,by+16,e.x+10,by+16,e.x,by+28],2)
      zone(e.x,290,146,200,()=>{target=i;move=0})
    })
-   const x=Math.max(88,px-34-(dodge>1.05?64:0)+(strike>0?25*sin(strike/.22*Math.PI):0)),y=377-(jump>0?108*sin(jump*Math.PI/.68):0)
-   dot(px,383,70,10,'#14334355')
-   if(dodge>1.05){
-     const layer=g;layer.save();layer.globalAlpha=.25;dragon(lead,x+44,y,.91);layer.restore()
-     for(let i=0;i<4;i++)box(x+32,y-91+i*19,46+i*11,5,'#aefcff',3)
+   const u=Math.min(1,(4-skill)/.64), active=u<1
+   const spin=active&&(lead===1||lead===3)
+   const reach=ease((u-.10)/.34)*(1-ease((u-.56)/.44))
+   const base=Math.max(88,px-34), start=lead===2?origin-34+(base-origin+34)*ease(u/.44):base
+   const v=1-evade/.95, back=ease(v/.24)*(1-ease((v-.55)/.45))
+   const hopBack=sin(Math.PI*Math.min(1,v/.5))
+   const rest=base+(strike>0?25*sin(strike/.22*Math.PI):0)
+   const x=active?start+(aim-[94,93,50,78][lead]-start)*reach-16*sin(Math.PI*Math.min(1,u/.16))
+                 :rest-Math.min(116,rest-58)*back
+   const y=377-(jump>0?108*sin(jump*Math.PI/.68):0)-(active?32*sin(Math.PI*Math.min(1,u/.44)):51*hopBack)
+   const turnScale=spin?1-2*ease(u/.22)+2*ease((u-.72)/.28):1
+   const tilt=active?[.26,-.15,-.22,.18][lead]*reach:-.42*hopBack+.14*back
+   dot(x,383,70,10,'#14334355')
+   if((evade>0&&!active)||(active&&lead===2)){
+     const dir=active?-1:1
+     if(!art.skeleton)for(let i=3;i>0;i--){
+       g.save();g.globalAlpha=.38/i
+       dragon(lead,x+dir*i*32,y+6*i,.91);g.restore()
+     }
+     for(let i=0;i<5;i++)box(x+(active?-175:30),y-92+i*16,68+34*sin(time*27+i),4,active?gold:'#aefcff',2)
    }
+   const layer=g
+   layer.save();layer.translate(x,y);layer.rotate(tilt)
+   layer.scale(Math.sign(turnScale||1)*(.62+.38*Math.abs(turnScale)),1-(active?0:.14*back))
+   layer.translate(-x,-y)
    dragon(lead,x,y,.91)
+   layer.restore()
    technique(x,y)
    if(warn)txt('闪避！',px,397,22,cream,4)
    for(const a of sparks){
+     if(a.age<0)continue
      const u=a.age/.57,big=a.points>12
      g.save();g.globalAlpha=1-u*u
      if(u<.48){
@@ -552,7 +617,10 @@ function createTrail(g    , read                   , write                      
      txt('−'+a.points,a.x+48*u,a.y-20-61*u,big?40:28,big?gold:cream,5)
      g.restore()
    }
-   if(support>6)dragon(s.team.find(id=>id!==lead) ,x-96,y-12,.63)
+   if(support>6){
+     const leap=sin((7-support)*Math.PI)
+     dragon(s.team.find(id=>id!==lead) ,x-105+leap*194,y-12-leap*84,.63)
+   }
    if(hit>0)box(0,0,960,540,'#ff212126')
    box(275,96,410,45,warn?'#a91e29de':'#12273abb',20)
    txt(warn?'红区！快闪避':weak>0?(skill>0?'弱点暴露！':'弱点暴露，快放绝招！'):flash>0?hint:['机械冲锋','豆弹抛射','尖刺冲锋','弹簧重落'][l]+'  ·  '+Math.ceil(cycle)+' 秒',480,119,25,warn?'#ffbabe':cream,6)
@@ -913,7 +981,7 @@ function createTrail(g    , read                   , write                      
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('动作版 02',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      btn('回营地',480,350,236,()=>go('camp'),cream)
    }

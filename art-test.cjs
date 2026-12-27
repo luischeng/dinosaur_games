@@ -26,3 +26,27 @@ for(let level=0;level<4;level++){
 }
 assert.equal(seen.size,12)
 console.log('All maps, fighters and special attacks rendered with mock context')
+
+// Check actual Canvas draw calls, independently of the optional Spine renderer.
+for(const lead of [0,1,2,3]){
+ const state={step:'fight',team:[lead],lead,level:0,xp:[0,0,0,0],cleared:0}
+ for(const action of ['skill','dodge']){
+   let draws=0,clips=0,mirrored=false
+   const probe=Object.create(ctx)
+   probe.drawImage=im=>{if(im===art['unit'+lead])draws++}
+   probe.clip=()=>clips++
+   probe.scale=x=>{if(x<0)mirrored=true}
+   const game=require('./wechat/trail.js')(probe,()=>JSON.stringify(state),()=>{},undefined,art)
+   game.draw()
+   const normal=draws, masks=clips
+   draws=clips=0
+   game.act(action)
+   for(let i=0;i<5;i++)game.tick(.05)
+   game.draw()
+   if(action==='dodge'||lead===2)assert(draws>=normal*4,action+' trail '+lead)
+   if(action==='skill'&&(lead===1||lead===3)){
+     assert(mirrored && clips>=masks+2,'turn and swing '+lead)
+     assert.equal(draws,normal+1,'tail separated without evade clones')
+   }
+ }
+}
