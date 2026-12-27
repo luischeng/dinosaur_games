@@ -1,6 +1,6 @@
 import { knees, motion } from './Motion'
-type Buddy = {nick:string,points:number,bond:number,stats:number[],vigor:number}
-type Save = {buddies?:Record<number,Buddy>,fruit?:number[],growth?:boolean,square?:string, step:string, level:number, team:number[], lead:number, cleared:number, xp:number[], relics:number}
+type Buddy = {attack?:number,armor?:number,nick:string,points:number,bond:number,stats:number[],vigor:number}
+type Save = {meat?:number[],milestone?:number,spent?:number,potions?:number,buddies?:Record<number,Buddy>,fruit?:number[],growth?:boolean,square?:string, step:string, level:number, team:number[], lead:number, cleared:number, xp:number[], relics:number}
 type Enemy = {name:string, hp:number, max:number, x:number}
 const names=['霸王龙','梁龙','原角龙','甲龙']
 const colors=['#6dd671','#53cbd8','#ff9960','#c9a2ff']
@@ -64,7 +64,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    music()
  }
  // The square checkpoint survives a camp visit, including a detour to another level.
- const scenes=['grove','trail','ambush','escape','pursuit','stand','unlock','letterTag','road']
+ const scenes=['grove','trail','ambush','reinforce','escape','pursuit','stand','unlock','letterTag','road']
  const inSquare=()=>s.level===0&&scenes.includes(s.step)
  const onPath=()=>s.step==='trail'||s.step==='pursuit'
  const boss=()=>s.level===0&&s.square==='chief'
@@ -80,11 +80,13 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  }
  let travel=0,walking=false,air=0,stun=0,fury=false,locks=0
  function chapter(part:string){
+   s.milestone=completed()
    if(part==='complete'){delete s.square;finish();return}
    s.square=part
+   s.milestone=completed()
    travel=air=stun=locks=0;walking=false
    flash=0
-   if(part==='guards'||part==='chief')start()
+   if(part==='scout'||part==='guards'||part==='chief')start()
    else go(part)
  }
  function advanceRoad(dt:number){
@@ -204,8 +206,11 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
        txt('咔哒… 咔哒…',698,219,23,gold,5)
        say('树林尽头  ·  机械兵','“队长，最后三颗蛋装好了！交给机械兵团吗？”','小家伙蹭了蹭你的手，忽然朝车轮印跑去。','跟上小家伙','trail')
      }else if(p==='ambush'){
-       wagon(829,358);dragon(s.lead,176,378);robot(477,375,false,false,true);robot(628,375,false,false,true)
-       say('广场入口  ·  机械兵','“草丛里有条尾巴！二号，拦住他们！”','伙伴会自己攻击。红区出现时闪避，再点右下角反击。','冲出包围','guards')
+       wagon(829,358);dragon(s.lead,176,378);robot(559,375,false,false,true)
+       say('广场入口  ·  机械兵','“草丛里有条尾巴！站住，别靠近车厢！”','伙伴会自己攻击。红区出现时闪避，再点右下角反击。','迎战机械兵','scout')
+     }else if(p==='reinforce'){
+       dragon(s.lead,175,378);robot(513,375,false,false,true);robot(687,375,false,false,true)
+       say('树林里的声音  ·  已完成','“一号倒下了！快，堵住广场出口！”','两名机械兵赶来增援。点选一个目标，集中攻击！','突破包围','guards')
      }else if(p==='escape'){
        dragon(s.lead,224,376);wagon(530+230*ease(time/2),373)
        say('小机器人','“别管那两个铁疙瘩了！开车，快！”','车厢里传来三声轻响。咚、咚、咚。它们还在里面！','追上运蛋车','pursuit')
@@ -242,8 +247,91 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  }
  // Existing saves use xp as the level offset. Keep partial progress separate.
  const tricks=['裂牙咬击','长尾横扫','雷霆突进','尾锤格挡']
- const foods=['红苹果','香蕉','金果']
- const favorites=[0,1,1,0]
+ const menu=()=>s.lead===0?['小鸡肉','烤牛排','肉食大餐','肉皮']:['苹果','香蕉','混合果','叶子']
+ const nutrition=[20,40,50,10]
+ const prices=[15,25,50,10,20,200,150]
+ const rewards=[20,20,50,100,100]
+ const tasks=['孵化最后一颗蛋','初次击败机械兵','突破机械兵包围','追上运输车','击败小机器人']
+ function progress(){
+   const q=s.square||''
+   if(s.cleared||['unlock','letterTag','road'].includes(q))return 5
+   if(['stand','chief'].includes(q))return 4
+   if(['escape','pursuit'].includes(q))return 3
+   if(['reinforce','guards'].includes(q))return 2
+   return s.team.length?1:0
+ }
+ const completed=()=>Math.max(s.milestone||0,progress())
+ const coins=()=>rewards.slice(0,completed()).reduce((a,b)=>a+b,0)-(s.spent||0)
+ const pantry=()=>s.lead===0?'meat':'fruit'
+ function basket(){
+   const stock=s[pantry()]
+   return stock??((s.team[0]===0)===(s.lead===0)?[2,1,0,0]:[0,0,0,0])
+ }
+ function stockChange(i:number,n:number){
+   const bag=basket().slice()
+   bag[i]=(bag[i]||0)+n
+   s[pantry()]=bag
+ }
+ let market=false,tab=0,notice='',pending=-1
+ function coin(x:number,y:number){
+   dot(x,y,18,18,'#d8851b',3);dot(x,y-2,15,15,'#ffe268')
+   for(const d of [-1,0,1])dot(x+d*6,y-8+Math.abs(d)*2,2.4,5,'#a85a14',0,d*.5)
+   dot(x,y+3,6,5,'#a85a14')
+ }
+ function buy(i:number){
+   const approved=pending===i
+   pending=-1
+   const cost=prices[i]
+   if(coins()<cost){notice='还差 '+(cost-coins())+' 枚恐龙币';return}
+   if(i>=5&&!approved){
+     pending=i;notice='再点确认，花 '+cost+' 枚为'+title()+'强化'+(i===5?'攻击':'防御')
+     return
+   }
+   const before=JSON.stringify(s)
+   s.spent=(s.spent||0)+cost
+   if(i<4)stockChange(i,1)
+   else if(i===4)s.potions=(s.potions||0)+1
+   else{
+     const attr=i===5?'attack':'armor'
+     const b=editBuddy()
+     b[attr]=(b[attr]||0)+1
+   }
+   save()
+   if(error){s=JSON.parse(before);notice='保存失败，未扣款';return}
+   notice=i<4?menu()[i]+' +1，回培养页喂食':i===4?'药水 +1，战斗中使用':title()+(i===5?' 攻击力 +1':' 防御力 +1')
+   sound('climb')
+ }
+ function openShop(){market=true;pending=-1;tab=0;notice='';buttons=[]}
+ function shop(){
+   buttons=[]
+   box(0,0,960,540,'#071d32bb')
+   box(70,32,820,475,'#123449',28,5)
+   txt('恐龙商店',205,82,31,gold)
+   coin(423,82);txt(coins()+' 枚恐龙币',531,82,23)
+   btn('关闭',796,83,119,()=>{market=false;buttons=[]},cream,47)
+   ;['食物','药水与强化','任务账本'].forEach((v,i)=>btn(v,235+i*245,149,215,()=>{tab=i;pending=-1;notice=''},tab===i?gold:cream,49))
+   if(tab===2){
+     tasks.forEach((v,i)=>{
+       const y=212+i*51,done=completed()>i
+       txt(v,300,y,21);txt('+'+rewards[i],553,y,22,gold)
+       txt(done?'已到账':i===completed()?'下一步':'待完成',730,y,20,done?'#83efb8':cream)
+     })
+     txt('首次完成自动发放  ·  累计支出 '+(s.spent||0)+' 枚',480,470,19)
+     return
+   }
+   const b=buddy()
+   txt(title()+'  ·  '+(tab===0?(s.lead===0?'肉食性':'植食性')+'伙伴':'普攻 '+power()+'   防御 '+(b.armor||0)),480,207,21,'#91efd4')
+   const ids=tab===0?[3,0,1,2]:[4,5,6]
+   ids.forEach((i,j)=>{
+     const x=480+(j-(ids.length-1)/2)*188
+     box(x-87,235,174,195,'#224f60',18)
+     txt(i<4?menu()[i]:['恢复药水','攻击力强化','防御力强化'][i-4],x,264,22,cream)
+     txt(i<4?'经验 +'+nutrition[i]:['生命 +40','普攻 +1','受伤 −1'][i-4],x,304,20,'#91efd4')
+     txt(i<=4?'库存 '+(i===4?s.potions||0:basket()[i]||0):'仅当前伙伴',x,339,17)
+     btn((pending===i?'确认 ':'购买 ')+prices[i],x,387,142,()=>buy(i),coins()>=prices[i]?gold:'#adc1cb',51)
+   })
+   txt(notice||'标价单位为恐龙币，点购买立即生效',480,467,19,gold)
+ }
  const drills=['木桩','跳跃','闪避','绝招']
  const bonuses=['普攻 +1','跳跃保护 +0.04 秒','闪避保护 +0.04 秒','绝招伤害 +3']
  const homePages=['home','orchard','practice','nickname','grow']
@@ -256,16 +344,17 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  const title=(id=s.lead)=>buddy(id).nick||names[id]
  const rank=(id=s.lead)=>Math.min(4,s.xp[id]||0)
  const health=()=>100+rank()*16+buddy().vigor*5+(s.lead===3?rank()*4:0)
- const power=()=>5+rank()*2+buddy().stats[0]+Math.floor(s.xp[s.lead]/3)+(s.lead===0?rank():0)
+ const power=()=>(buddy().attack||0)+5+rank()*2+buddy().stats[0]+Math.floor(s.xp[s.lead]/3)+(s.lead===0?rank():0)
  const special=()=>[34,28,43,33][s.lead]+(rank()>=3?14:0)+buddy().stats[3]*3
- const basket=()=>s.fruit??[2,1,0]
+ // Convert legacy fruit collected by a lone carnivore into equivalent rations.
+ if(s.team.length===1&&s.lead===0&&s.fruit&&!s.meat){s.meat=s.fruit;delete s.fruit}
  let revival=0,revived=false,joy=0,round=0,course=0,score=0,pick=1,letter='',lastTry=-1
  function affection(b:Buddy){b.bond=Math.min(10,b.bond+1)}
  function earn(amount:number,reason:string){
    const b=editBuddy(),old=rank()
    if(old<4){
      b.points+=amount
-     while(b.points>=100&&rank()<4){s.xp[s.lead]++;b.points-=100}
+     while(b.points>=150&&rank()<4){s.xp[s.lead]++;b.points-=150}
    }
    if(rank()===4)b.points=0
    const up=rank()>old
@@ -274,12 +363,12 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    sound(up?'hatch':'climb')
  }
  function feed(i:number){
-   if(!basket()[i]){msg('果篮空了，去果园接水果吧');return}
-   s.fruit=basket();s.fruit[i]--
+   if(!basket()[i]){msg('去商店补货，或去果园免费采集');return}
+   stockChange(i,-1)
    const b=editBuddy()
    affection(b)
    if(i===1)b.vigor=Math.min(4,b.vigor+1)
-   earn(i===2?85:favorites[s.lead]===i?50:35,i===1?'香蕉真香！':'嚼嚼……好甜！')
+   earn(nutrition[i],menu()[i]+' 真香！')
  }
  function retry(){s.level=0;chapter('chief')}
  function fruitIcon(x:number,y:number,i:number){
@@ -296,7 +385,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    const p=s.step,b=buddy(),id=s.lead,n=rank()
    box(0,0,960,540,'#10283c59')
    btn('回营地',116,62,138,()=>go('camp'),cream,48)
-   const heading=(label:string)=>txt(label,480,62,29,cream,6)
+   const heading=(label:string)=>txt(label,p==='home'?575:480,62,26,cream,6)
    const back=()=>{flash=0;go('home')}
    if(p==='home'){
      heading(title()+'  ·  Lv.'+(s.xp[id]+1)+'  '+(n===4?'成长期':'幼年期'))
@@ -311,17 +400,18 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      btn('取名字',142,422,146,()=>{letter='';go('nickname')},cream,52)
      btn('摸摸头',309,422,146,pet,'#ffbaa5',52)
      box(418,108,492,332,'#102e43f2',26,4)
-     txt(n===4?'已进阶  ·  继续冒险提升等级':'成长 '+b.points+' / 100    '+['下一级提升生命和普攻','下一级学会'+tricks[id],'下一级强化绝招','下一级长大'][n],664,140,20,gold)
+     txt(n===4?'已进阶  ·  继续冒险提升等级':'成长 '+b.points+' / 150    '+['下一级提升生命和普攻','下一级学会'+tricks[id],'下一级强化绝招','下一级长大'][n],664,140,20,gold)
      box(449,164,430,11,'#456174',6)
-     box(449,164,n===4?430:4.3*b.points,11,'#80e8ae',6)
+     box(449,164,n===4?430:430*b.points/150,11,'#80e8ae',6)
      txt('生命 '+health()+'    普攻 '+power()+'    '+(n<2?'重击 14':tricks[id]+' '+special()),664,206,20)
      txt('亲密 '+b.bond+'/10  ·  '+(b.bond===10?'每战可重新站起一次':'满心后每战可重新站起一次'),664,241,18,'#ffbfbc')
-     txt(flash>0?hint:'最爱'+foods[favorites[id]]+'  ·  香蕉练体力  ·  金果加速成长',664,280,18,'#b3f4dc')
-     for(let i=0;i<3;i++){
-       const x=514+i*150
-       fruitIcon(x,325,i)
-       btn(foods[i]+' ×'+basket()[i],x,383,134,()=>feed(i),basket()[i]?cream:'#92a9ba',51)
-     }
+     txt(flash>0?hint:'点食物喂养  ·  每 150 经验进一阶',664,280,18,'#b3f4dc')
+     ;[3,0,1,2].forEach((i,j)=>{
+       const x=490+j*116
+       txt(menu()[i],x,325,20)
+       btn('×'+(basket()[i]||0),x,383,101,()=>feed(i),basket()[i]?cream:'#92a9ba',51)
+     })
+     btn('商店 · '+coins(),298,65,144,openShop,gold,47)
      btn('去果园',509,483,151,()=>{round=0;pick=1;go('orchard')},'#a2efb6')
      btn('训练场',680,483,151,()=>{flash=0;course=score=0;lastTry=-1;go('practice')},gold)
      if(s.square==='chief')btn('再战首领',851,483,151,retry,'#ffaf78')
@@ -348,7 +438,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      btn('回家看看',370,462,195,back,cream)
      if(s.square==='chief')btn('再战首领',600,462,195,retry)
    }else if(p==='orchard'){
-     heading('点果树下方，跑去接住落下的水果')
+     heading(id===0?'接水果，自动换成同档肉食':'点树下接住水果')
      const lanes=[236,480,724]
      for(const x of lanes){
        box(x-17,166,34,168,'#89513b',10,3)
@@ -368,7 +458,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      const index=dropIndex(time)
      fruitIcon(lanes[fruitLane(index)],164+158*(time/1.65-index),fruitKind(index))
      dragon(id,lanes[pick],399-joy*12,.87)
-     txt(flash>0?hint:'接到 '+round+' 个  ·  水果自动放入果篮',480,474,22,cream,5)
+     txt(flash>0?hint:'接到 '+round+' 个  ·  食物自动入库',480,474,22,cream,5)
      btn('去喂食',817,475,156,back)
    }else{
      heading('训练场  ·  每轮命中三次')
@@ -417,16 +507,16 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(i<0||dropIndex(time-dt)>i)return
    if(pick!==fruitLane(i)){msg('差一点！点水果下方');return}
    const kind=fruitKind(i)
-   s.fruit=basket();s.fruit[kind]++;round++;joy=.65
-   save();msg(foods[kind]+' +1');sound('climb')
+   stockChange(kind,1);round++;joy=.65
+   save();msg(menu()[kind]+' +1');sound('climb')
  }
  function start(){
    revival=0;revived=false
    fury=false
-   if(!s.level&&!boss())s.square='guards'
-   const roster=s.level?foes[s.level]:boss()?['小机器人']:['机械兵','机械兵']
+   if(!s.level&&!boss()&&s.square!=='scout')s.square='guards'
+   const roster=s.level?foes[s.level]:boss()?['小机器人']:s.square==='scout'?['机械兵']:['机械兵','机械兵']
    enemy=roster.map((name,i,a)=>{
-     const max=!s.level?(boss()?310:78):i===a.length-1?[155,210,310,515][s.level]:65
+     const max=!s.level?(boss()?310:s.square==='scout'?125:78):i===a.length-1?[155,210,310,515][s.level]:65
      return {name,hp:max,max,x:770-(a.length-1-i)*148}
    })
    evade=ending=0;hp=health();px=165;cycle=3.5;delay=target=weak=dodge=skill=support=strike=jump=hit=turn=0
@@ -452,7 +542,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    go('born')
  }
  function victory(){
-   if(!s.level){chapter(boss()?'unlock':'escape');return}
+   if(!s.level){chapter(boss()?'unlock':s.square==='scout'?'reinforce':'escape');return}
    if(s.level===3)go('crane')
    else if(s.level===1&&s.team.length<2)go('choose')
    else finish()
@@ -525,7 +615,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(cycle<=1&&cycle+dt>1)sound('warn')
    if(cycle<=0){
      if(dodge>(s.level===0?.86:1.05)-buddy().stats[2]*.04-(s.lead===2?.02*rank():0)||(jump>.12-buddy().stats[1]*.04&&jump<.59&&s.level!==3))msg('漂亮！现在反击')
-     else {hp-=fury?31:[24,26,29,34][s.level];hit=.3;sound("hurt");msg('受伤了！红区亮起时闪避')}
+     else {hp-=Math.max(1,(fury?31:[24,26,29,34][s.level])-(buddy().armor||0));hit=.3;sound("hurt");msg('受伤了！红区亮起时闪避')}
      if(hp<=0&&!revived&&buddy().bond>=10){
        revived=true;revival=1.35;hp=Math.ceil(health()*.4);sound('hatch');msg('我们约好了，一起站起来！')
      }
@@ -1004,6 +1094,12 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      txt(title,ax,480,22,fg)
      zone(ax,465,r*2+16,r*2+16,()=>act(kind))
    }
+   if(s.potions)btn('药水 ×'+s.potions,142,151,144,()=>{
+     if(hp>=health()||ending>0){msg('现在无需用药');return}
+     s.potions=(s.potions||0)-1;save()
+     if(error){s.potions++;return}
+     hp=Math.min(health(),hp+40);sound('hatch');buttons=[]
+   },'#91efd4',48)
    if(s.team.length>1)pad(271,46,'help','支援','#76e9ab',support,7)
    pad(570,46,'jump','跳跃','#ffe7b0',jump,.68)
    pad(705,49,'dodge','闪避',warn?'#ff816a':'#5cdefc',dodge,2)
@@ -1267,6 +1363,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      next(l===3?'去吊回战车':'和伙伴一起出发',()=>l===3?go('lift'):l===1?finish():go('camp'))
    } else if(p==='camp'){
      line('家园  /  点选伙伴，再去喂食或训练')
+     btn('商店 · '+coins(),305,134,156,openShop,gold,48)
      btn('培养伙伴',700,134,174,()=>{flash=joy=0;go('home')},'#9df3cb',48)
      s.team.forEach((id,i)=>{
        const x=480+(i-(s.team.length-1)/2)*264
@@ -1332,6 +1429,10 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      txt(l===3?'四关完成！':'第 '+(l+1)+' 关完成！',480,144,36,gold,7)
      next(s.growth?'见证成长':'返回营地',()=>{s.level=Math.min(3,s.cleared);if(s.growth){delete s.growth;go('grow')}else go('camp')})
    }
+   if(['reinforce','escape','stand','unlock'].includes(p)||p==='born'&&!l){
+     box(342,184,276,42,ink,18);coin(381,205)
+     txt('余额 '+coins()+' 恐龙币',499,205,20,gold)
+   }
    if(p==='gate'&&time<.85){
      g.save();g.globalAlpha=(1-time/.85)**2;box(0,0,960,540,'#e1fff8');g.restore()
    }
@@ -1344,7 +1445,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('伙伴成长 05',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('恐龙商店 06',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l&&!homePages.includes(p))btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)
@@ -1383,6 +1484,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      btn('取消',353,355,198,()=>{confirming=false;buttons=[]},'#a8e6da')
      btn('确认清除',607,355,198,restart,'#ff9379')
    }
+   if(market)shop()
    if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
  }
  function pause(){if(s.step==='portal'){time=0;unlocked=false}confirming=false;buttons=[];release();if(s.step==='fight'||inSquare()||s.step==='practice'||s.step==='orchard'){paused=true;buttons=[]}if(audio)audio('off')}

@@ -60,7 +60,12 @@ for(let id=0;id<4;id++){
      tap()
    }
    assert.equal(state().step,'fight')
-   if(!l){wait(400);assert.equal(state().step,'lost');tap()}
+   if(!l){
+     for(let i=0;i<100&&state().step==='fight';i++){tap(849,465);wait(8)}
+     assert.equal(state().step,'reinforce')
+     assert.equal(state().milestone,2)
+     tap();wait(400);assert.equal(state().step,'lost');tap()
+   }
    boot();game.pause();wait(300);tap(480,260)
    for(let i=0;i<1400&&state().step==='fight';i++){
      if(i%10===0){tap(850,465);tap(270,465)}
@@ -68,12 +73,14 @@ for(let id=0;id<4;id++){
      wait(1)
    }
    if(!l){
-     assert.equal(state().step,'escape')
+     assert.equal(state().step,'escape');assert.equal(state().milestone,3)
      tap();cross('pursuit','stand');tap()
      assert.equal(state().square,'chief')
+     assert.equal(state().milestone,4)
      game.pause();game.draw();tap(480,350);boot();tap(165,475)
      assert.equal(state().step,'fight')
      assert.equal(state().square,'chief')
+     assert.equal(state().milestone,4)
      let overheated=false
      for(let i=0;i<1000&&state().step==='fight';i++){
        labels.clear();wait(1)
@@ -82,7 +89,7 @@ for(let id=0;id<4;id++){
        if(i%10===0)tap(850,465)
      }
      assert(overheated)
-     assert.equal(state().step,'unlock')
+     assert.equal(state().step,'unlock');assert.equal(state().milestone,5)
      boot();tap(414,348);tap(414,348);tap(548,348)
      assert.equal(state().step,'unlock')
      tap(682,348);assert.equal(state().step,'letterTag')
@@ -102,8 +109,10 @@ for(let id=0;id<4;id++){
  const before=state()
  tap(165,475)
  assert.equal(state().step,'grove')
+ assert.equal(state().milestone,5)
  tap();game.pause();game.draw();tap(735,350)
  assert.equal(state().step,'grove')
+ assert.equal(state().milestone,5)
  data=JSON.stringify({...state(),square:'road',step:'road'})
  boot();tap()
  assert.deepEqual(state().xp,before.xp)

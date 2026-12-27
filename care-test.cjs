@@ -25,13 +25,13 @@ for(let lead=0;lead<4;lead++){
   tap(142,422);tap(280,236);tap(360,236)
   boot();assert.equal(state().buddies[lead].nick,'小豆')
   tap(509,483)
-  for(const x of [236,724,480,724,236]){tap(x,310);wait(33)}
-  boot();assert.deepEqual(state().fruit,[4,3,1])
+  for(const x of [236,724,480,724,236,480,236,724,236,724]){tap(x,310);wait(33)}
+  boot();assert.deepEqual(state()[lead?'fruit':'meat'],[6,5,2,0])
   tap(817,475)
-  for(const x of [514,514,664,814]){tap(x,383);home()}
-  assert.deepEqual(state().fruit,[2,2,0])
+  for(const x of [606,606,606,606,722,722,722,722,838,838]){tap(x,383);home()}
+  assert.deepEqual(state()[lead?'fruit':'meat'],[2,1,0,0])
   assert.equal(state().xp[lead],2)
-  assert.equal(state().buddies[lead].vigor,1)
+  assert.equal(state().buddies[lead].vigor,4)
   for(let i=0;i<4;i++){
     tap(680,483);tap(199+i*187,139)
     tap(661,454) // too early
