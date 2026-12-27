@@ -2,14 +2,14 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const images=[]
 const art=require('./wechat/art.js')(()=>{const img={width:320,height:240};images.push(img);return img},'wechat/')
-assert.equal(images.length,12)
+assert.equal(images.length,20)
 assert.equal(Object.keys(art).length,0)
 for(const im of images){
  const data=fs.readFileSync(im.src)
  assert.equal(data[0],im.src.endsWith('.png')?137:255)
  im.onload()
 }
-assert.equal(Object.keys(art).length,12)
+assert.equal(Object.keys(art).length,20)
 const seen=new Set()
 const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),drawImage(im,...args){
  assert(args.every(Number.isFinite))
@@ -24,7 +24,12 @@ for(let level=0;level<4;level++){
    if(i===53)game.press(849,465)
  }
 }
-assert.equal(seen.size,12)
+for(const step of ['camp','trail','pursuit','chase','pit','cook','clamber','ambush']){
+ const state={step,team:[0],lead:0,level:0,xp:[0,0,0,0],cleared:0}
+ const game=require('./wechat/trail.js')(ctx,()=>JSON.stringify(state),()=>{},undefined,art)
+ for(let i=0;i<5;i++){game.tick(.06);game.draw()}
+}
+assert.equal(seen.size,20)
 console.log('All maps, fighters and special attacks rendered with mock context')
 
 // Check actual Canvas draw calls, independently of the optional Spine renderer.

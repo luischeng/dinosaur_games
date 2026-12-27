@@ -30,6 +30,7 @@ export class EchoMain extends Component {
       })
     }
     for(let i=0;i<4;i++){
+      for(const name of ['land'+i,'prop'+i])resources.load(name,ImageAsset,(err,img)=>{if(this.isValid&&!err&&img.data)this.art[name]=img.data})
       resources.load('map'+i,ImageAsset,(err,img)=>{
         if(this.isValid&&!err&&img.data)this.art['map'+i]=img.data
       })

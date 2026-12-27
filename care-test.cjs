@@ -44,7 +44,10 @@ for(let lead=0;lead<4;lead++){
   assert.equal(state().xp[lead],4)
   for(let i=0;i<2;i++){wait(26);tap(309,422)}
   boot();assert.equal(state().buddies[lead].bond,10)
-  tap(851,483);attempt(true)
+  tap(851,483);assert.equal(state().step,'tumble')
+  wait(37);tap(125,357);tap(423,293);tap(754,382);tap(480,466);wait(44)
+  for(let i=0;i<6;i++)tap(480,466)
+  attempt(true)
   assert.equal(state().step,'unlock')
   assert.equal(state().cleared,0)
 }

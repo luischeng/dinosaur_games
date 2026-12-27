@@ -4,6 +4,7 @@ import {heights,knees,anchors,moves,motion} from './assets/Motion.ts'
 const root='assets/resources'
 mkdirSync(root+'/rigs',{recursive:true})
 for(let i=0;i<4;i++)copyFileSync('wechat/art/map'+i+'.jpg',root+'/map'+i+'.jpg')
+for(let i=0;i<4;i++)for(const file of [`land${i}.jpg`,`prop${i}.png`])copyFileSync("wechat/art/"+file,root+"/"+file)
 const round=v=>Math.round(v*10000)/10000
 const smooth=x=>Math.min(1,Math.max(0,x))
 for(const [id,h] of heights.entries()){

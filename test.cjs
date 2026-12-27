@@ -97,7 +97,16 @@ for(let id=0;id<4;id++){
    }
    if(!l){
      assert.equal(state().step,'escape');assert.equal(state().milestone,3)
-     tap();cross('pursuit','stand');tap()
+     tap();assert.equal(state().step,'chase')
+     for(let j=0;j<5;j++){wait(13);tap(774,465);wait(17)}
+     assert.equal(state().step,'caught');assert.equal(state().caught,true)
+     boot();tap();cross('pursuit','tumble')
+     wait(37);assert.equal(state().step,'pit')
+     tap(125,357);tap(423,293);tap(754,382)
+     assert.equal(state().step,'flame');tap();wait(44)
+     assert.equal(state().step,'cook');tap()
+     for(let j=0;j<4;j++)tap()
+     assert.equal(state().step,'stand');tap()
      assert.equal(state().square,'chief')
      assert.equal(state().milestone,4)
      game.pause();game.draw();tap(480,350);boot();tap(165,475)
@@ -162,5 +171,27 @@ for(let id=0;id<4;id++){
    const flags=JSON.parse(data).obstacles
    assert.equal(flags.log440,true)
    assert.equal(flags.light860,false)
+ }
+}
+
+{
+ let data=JSON.stringify({step:'escape',square:'escape',level:0,lead:0,team:[0],xp:[0,0,0,0],cleared:0,milestone:3})
+ const load=()=>create(ctx,()=>data,(_,v)=>data=v)
+ const g=load();g.draw();g.press(480,465)
+ for(let i=0;i<245;i++)g.tick(.05)
+ assert.equal(JSON.parse(data).step,'missed')
+ const h=load();h.draw();h.press(480,465)
+ assert.equal(JSON.parse(data).square,'scout')
+ assert(!JSON.parse(data).caught)
+ for(let j=0;j<2;j++){
+   data=JSON.stringify({...JSON.parse(data),step:'chase',square:'chase'})
+   const k=load()
+   for(let i=0;i<5;i++){
+     for(let n=0;n<13;n++)k.tick(.05)
+     k.draw();k.press(774,465)
+     for(let n=0;n<17;n++)k.tick(.05)
+   }
+   labels.clear();k.draw()
+   assert(labels.has('余额 140 恐龙币'))
  }
 }
