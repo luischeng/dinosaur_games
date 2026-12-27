@@ -7,7 +7,7 @@ const foes=[['机械兵','小机器人'],['豆子炸弹','射豆机','青小豆'
 const tips=['机器人要交出龙蛋了！红区亮起时闪避。','先点豆子炸弹，趁它爆炸前击破！','刺龙正面有尖甲，躲过冲锋再放绝招。','它要把蛋送去机械部队！等袋鼠龙落地再反击。']
 const wins=['拦下了运蛋队！带这些蛋去找家人吧。','黑雾散去，青小豆送来了第二颗伙伴蛋。','刺龙战队恢复自由，把恐龙战车交给了你。','战车归队，弹药补满！获得两件进阶神器。']
 const key='echo-trail-v1'
-export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:string)=>void, audio?:(id:string)=>void){
+export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:string)=>void, audio?:(id:string)=>void, art:Record<string,any>={}){
  let s:Save={step:'mail',level:0,team:[],lead:0,cleared:0,xp:[0,0,0,0],relics:0}
  let error=false
  try {const old=JSON.parse(read(key)||'null'); if(old&&Array.isArray(old.team)&&old.xp&&levels[old.level])s=old}catch{error=true}
@@ -21,6 +21,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    audio(muted||paused||['lost','won','crane','choose'].includes(s.step)?'off':s.step==='fight'?'battle':'valley')
  }
  const cues:Record<string,string>={won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
+ let aim=0
  let sparks:Array<{x:number,y:number,age:number,points:number}>=[]
  const save=()=>{try{write(key,JSON.stringify(s));error=false}catch{error=true}}
  const go=(p:string)=>{s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);sparks=[]}
@@ -72,7 +73,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(k==='jump'&&jump<=0){jump=.68;sound('jump')}
    if(k==='dodge'&&dodge<=0){dodge=2;sound('dodge');msg('闪避！')}
    if(k==='skill'&&skill<=0){
-     skill=4
+     aim=enemy[target].x;skill=4
      if(s.lead===0&&cycle<=1){cycle=3;weak=1.3}
      if(s.lead===3){dodge=2;if(cycle<=1)weak=1.3}
      if(s.lead===2)px=enemy[target].x-100
@@ -130,7 +131,90 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    dot(x,y,36*k,46*k,cream,4)
    for(const [a,b,r] of [[-13,-19,10],[18,0,11],[-10,21,13]])dot(x+a*k,y+b*k,r*k,r*k,c)
  }
+ // Each interval is a lower limb, with a joint at its top centre.
+ // Values are normalised to the transparent sprite frame.
+ const joints=[
+   [.815,.21,.48,.49,.79], [.875,.36,.495,.495,.60,.60,.716,.716,.85],
+   [.85,.16,.35,.35,.50,.50,.68,.68,.84], [.84,.24,.43,.43,.56,.56,.72,.72,.89],
+   [],[],[.84,.19,.54,.54,.85],[.705,.035,.385,.385,.75]
+ ]
+ function puppet(id:number,x:number,y:number,width:number,flip=false){
+   const im=art['unit'+id]
+   if(!im)return false
+   const h=width*im.height/im.width
+   const fight=s.step==='fight',hero=id<4
+   const running=fight&&hero&&(move!==0||Math.abs(enemy[target].x-px-128)>12)
+   const gait=running?sin(time*16):0
+   const lunge=fight&&hero&&strike>0?sin(strike/.22*Math.PI):0
+   const recoil=fight&&!hero&&sparks.some(a=>a.age<.14&&Math.abs(a.x+32-x)<18)
+   const spring=id===7&&fight&&cycle<1?Math.max(0,sin((1-cycle)*Math.PI*2)):0
+   const lift=running?Math.abs(gait)*6:0
+   g.save()
+   g.translate(x,y-lift)
+   g.scale(flip?-1:1,1)
+   g.rotate(recoil?.095:lunge*.14+gait*.03)
+   g.translate(-width*.5,-h)
+   const row=joints[id]
+   const pivot=row.length?row[0]:1
+   const bend=h*(.014*sin(t*4+id)+.10*spring+.035*lunge)
+   // The torso and lower legs meet with a small overlap at the knees.
+   g.drawImage(im,0,0,im.width,im.height*pivot,0,bend,width,h*pivot)
+   for(let i=1;i<row.length;i+=2){
+     const a=row[i],b=row[i+1],cx=width*(a+b)/2
+     const stride=gait*(i%4===1?1:-1)
+     g.save()
+     g.translate(cx,h*pivot+bend)
+     g.rotate(stride*.43)
+     g.drawImage(im,a*im.width,(pivot-.014)*im.height,(b-a)*im.width,(1-pivot+.014)*im.height,
+       a*width-cx,-.014*h,width*(b-a),h*(1-pivot+.014)-bend-Math.max(0,stride)*5)
+     g.restore()
+   }
+   g.restore()
+   return true
+ }
+ function technique(x:number,y:number){
+   if(skill<=3.36)return
+   const u=(4-skill)/.64, id=s.lead, cx=aim, cy=302
+   const glow=['#ffb43d','#42edff','#ff6835','#d8a4ff'][id]
+   g.save()
+   g.globalAlpha=Math.max(0,1-u*u)
+   g.lineCap='round'
+   function arc(ax:number,ay:number,r:number,start:number,end:number){
+     g.beginPath();g.arc(ax,ay,r,start,end)
+     g.strokeStyle=glow;g.lineWidth=13;g.stroke()
+     g.strokeStyle=cream;g.lineWidth=4;g.stroke()
+   }
+   if(id===0){
+     const gap=8+Math.abs(.36-u)*116
+     for(const sign of [-1,1]){
+       for(let j=-2;j<=2;j++){
+         const a=cx+j*28,b=cy+sign*(gap+26-j*j*4)
+         poly(cream,[a-14,b,a+13,b,a-2,b-sign*29],3)
+       }
+     }
+   }else if(id===1){
+     g.translate(x+105,y-54);g.scale(1,.31)
+     for(let j=0;j<3;j++)arc(0,0,98+j*34+u*130,u*5+j,u*5+j+4)
+   }else if(id===2){
+     for(let i=0;i<7;i++){
+       const a=cx+u*165-i*13,b=cy-62+i*19
+       poly(i%2?cream:glow,[a-245,b+31,a,b,a-174,b+32])
+     }
+   }else{
+     g.translate(cx,372);g.scale(1,.28)
+     arc(0,0,26+u*234,0,Math.PI*2)
+     arc(0,0,12+u*165,0,Math.PI*2)
+     g.scale(1,1/.28)
+     for(let i=-3;i<=3;i++){
+       const a=i*(20+u*47)
+       poly(glow,[a-10,0,a,-(1-u)*(94-13*Math.abs(i)),a+14,0],2)
+     }
+   }
+   g.restore()
+   txt(['裂牙咬击','长尾横扫','雷霆突进','巨锤震地'][id],x,Math.max(166,y-169),26,gold,6)
+ }
  function dragon(id:number,x:number,y:number,size=1,face=1){
+   if(puppet(id<4?id:id+2,x,y,[188,206,175,209,155,135][id]*size,id<4&&face===-1))return
    g.save();g.translate(x,y);g.scale(size*face,size)
    const c=colors[id]||'#eb8050',long=id===1,arm=id===3||id===4,ear=id===5
    const run=s.step==='fight'&&face===1&&(move||Math.abs(enemy[target].x-px-128)>12)
@@ -171,7 +255,8 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    poly('white',[56,-71,62,-61,68,-71]);dot(21,-71,9,4,'#ff9979')
    g.restore()
  }
- function robot(x:number,y:number,pea:boolean,bomb:boolean){
+ function robot(x:number,y:number,pea:boolean,bomb:boolean,small=false){
+   if(!bomb&&puppet(pea?5:4,x,y,(pea?150:108)*(small?.79:1)))return
    const c=pea?'#a5db50':'#ffad47'
    dot(x,y-14,35,14,ink)
    for(let i=-1;i<=1;i++)dot(x+i*19,y-11,6,6,'#7a8dae')
@@ -212,6 +297,21 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    g.restore()
  }
  function backdrop(l:number){
+   const map=art['map'+l]
+   if(map){
+     const zoom=1.04+.012*sin(t*.5)
+     const shake=s.step==='fight'&&hit>0?hit*15*sin(t*93):0
+     g.drawImage(map,480-480*zoom+sin(t*.33)*8+shake,378-378*zoom-10,960*zoom,540*zoom)
+     const shade=g.createLinearGradient(0,0,0,540)
+     shade.addColorStop(0,'#09253d77');shade.addColorStop(.38,'#09253d00')
+     shade.addColorStop(.72,'#09253d00');shade.addColorStop(1,'#09253dbb')
+     g.fillStyle=shade;g.fillRect(0,0,960,540)
+     for(let i=0;i<15;i++){
+       const x=(t*21+i*71)%1020-30,y=142+i*31%227+sin(t+i)*25
+       dot(x,y,4,1.8,l<2?'#fbff99aa':'#fff3d8aa',0,t+i)
+     }
+     return
+   }
    const sky=g.createLinearGradient(0,0,0,420)
    sky.addColorStop(0,['#38bce3','#60cbec','#ff8a60','#6c78bc'][l]);sky.addColorStop(1,'#fff3bb')
    g.fillStyle=sky;g.fillRect(0,0,960,540)
@@ -283,7 +383,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(!l)for(let i=0;i<3;i++)egg(864+33*i,352,.45)
    box(40,29,258,63,ink,18);txt(names[lead]+'   Lv.'+(s.xp[lead]+1),165,50,20)
    box(56,68,225,12,'#506172',6);box(56,68,hp*2.25,12,'#72ea9a',6)
-   txt('0'+(l+1)+'   '+levels[l],480,60,27,cream,6)
+   box(349,31,262,57,'#102c41cf',24);txt('0'+(l+1)+'   '+levels[l],480,60,27,cream,3)
    btn('Ⅱ',704,60,75,pause,cream,52)
    if(warn){
      dot(px,380,109,22,'#ff253282',4)
@@ -294,32 +394,35 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      let x=e.x,y=377
      if(i===turn%enemy.length&&warn){
        if(l===1)dot(x+(px-x)*hop,319-sin(hop*Math.PI)*119,19,19,'#bdf859',4)
-       else {x+=(px-x)*hop**4;if(l===3)y-=sin(hop*Math.PI)*124}
+       else {x+=(px-x)*hop**4;if(l===3)y-=sin(hop*Math.PI)*88}
      }
      dot(e.x,382,65,11,'#18374945')
      x+=sparks.some(a=>a.age<.15&&a.x===e.x-32)?9:0
-     if(l<2)robot(x,y,l===1,e.name==='豆子炸弹')
+     if(l<2)robot(x,y,l===1,e.name==='豆子炸弹',e.name==='机械兵'||e.name==='青小豆')
      else dragon(l+2,x,y,e.name==='恐龙战队'?.77:1,-1)
-     txt(e.name,e.x,l===3?179:211,20,i===target?gold:cream,5)
-     const by=l===3?194:226
-     box(e.x-54,by,108,12,ink,5);box(e.x-51,by+3,102*e.hp/e.max,6,'#ff6863',3)
-     if(i===target)poly(gold,[e.x-10,by+16,e.x+10,by+16,e.x,by+28],2)
+     const barX=l===3?780:e.x
+     const barY=l===3?98:211
+     txt(e.name,barX,barY,20,i===target?gold:cream,5)
+     const by=barY+15
+     box(barX-54,by,108,12,ink,5);box(barX-51,by+3,102*e.hp/e.max,6,'#ff6863',3)
+     if(i===target&&l!==3)poly(gold,[e.x-10,by+16,e.x+10,by+16,e.x,by+28],2)
      zone(e.x,290,146,200,()=>{target=i;move=0})
    })
-   const x=px-(l===3?24:0)-(dodge>1.05?64:0)+(strike>0?28:0),y=377-(jump>0?108*sin(jump*Math.PI/.68):0)
+   const x=Math.max(88,px-34-(dodge>1.05?64:0)+(strike>0?25*sin(strike/.22*Math.PI):0)),y=377-(jump>0?108*sin(jump*Math.PI/.68):0)
    dot(px,383,70,10,'#14334355')
    if(dodge>1.05){
      g.save();g.globalAlpha=.25;dragon(lead,x+44,y,.91);g.restore()
      for(let i=0;i<4;i++)box(x+32,y-91+i*19,46+i*11,5,'#aefcff',3)
    }
    dragon(lead,x,y,.91)
+   technique(x,y)
    if(warn)txt('闪避！',px,397,22,cream,4)
    for(const a of sparks){
      const u=a.age/.57,big=a.points>12
      g.save();g.globalAlpha=1-u*u
      if(u<.48){
-       burst(a.x,a.y,(big?89:53)*(1-u),big?'#ff9420':gold)
-       burst(a.x,a.y,(big?60:33)*(1-u),'#fffcec')
+       burst(a.x,a.y,(big?52:35)*(1-u),big?'#ff9420':gold)
+       burst(a.x,a.y,(big?33:20)*(1-u),'#fffcec')
      }
      for(let j=0;j<9;j++){
        const r=(big?148:82)*u
@@ -330,14 +433,46 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    }
    if(support>6)dragon(s.team.find(id=>id!==lead)!,x-96,y-12,.63)
    if(hit>0)box(0,0,960,540,'#ff212126')
-   txt(warn?'红区！快闪避':weak>0?'弱点暴露，快放绝招！':flash>0?hint:['机械冲锋','豆弹抛射','尖刺冲锋','弹簧重落'][l]+'  ·  '+Math.ceil(cycle)+' 秒',480,119,25,warn?'#ffbabe':cream,6)
-   box(0,422,960,118,'#11283cca')
-   box(0,422,960,3,'#fff3b458')
-   btn('◀',80,465,72,()=>move=-1,cream,73);btn('▶',163,465,72,()=>move=1,cream,73)
-   if(s.team.length>1)btn(support>0?Math.ceil(support)+'s':'支援',271,465,114,()=>act('help'),'#97e9b4',73)
-   btn('跳跃',570,465,114,()=>act('jump'),cream,73)
-   btn(dodge>0?Math.ceil(dodge)+'s':'闪避',705,465,129,()=>act('dodge'),warn?'#ff8977':'#7fe1fa',73)
-   btn(skill>0?Math.ceil(skill)+'s':'绝招',849,465,134,()=>act('skill'),gold,82)
+   box(275,96,410,45,warn?'#a91e29de':'#12273abb',20)
+   txt(warn?'红区！快闪避':weak>0?(skill>0?'弱点暴露！':'弱点暴露，快放绝招！'):flash>0?hint:['机械冲锋','豆弹抛射','尖刺冲锋','弹簧重落'][l]+'  ·  '+Math.ceil(cycle)+' 秒',480,119,25,warn?'#ffbabe':cream,6)
+   const fade=g.createLinearGradient(0,412,0,540)
+   fade.addColorStop(0,'#041d3400');fade.addColorStop(1,'#041d34c9')
+   g.fillStyle=fade;g.fillRect(0,412,960,128)
+   for(const dir of [-1,1]){
+     const ax=122+dir*42
+     dot(ax,469,38,38,'#10273cd9',3);dot(ax,465,35,35,'#fff5d8',3)
+     poly(ink,[ax+13*dir,465,ax-9*dir,450,ax-9*dir,480])
+     zone(ax,465,82,86,()=>move=dir)
+   }
+   function pad(ax:number,r:number,kind:string,title:string,c:string,cd:number,max:number){
+     const ready=cd<=0
+     dot(ax,470,r+2,r+2,ink,3)
+     dot(ax,465,r,r,ready?c:'#37506a',3)
+     dot(ax,465,r-6,r-6,ready?'#ffffff33':'#16293966')
+     g.beginPath();g.arc(ax,465,r-4,-Math.PI/2,Math.PI*(1.5-2*Math.max(0,cd)/max))
+     g.lineWidth=4;g.strokeStyle=ready?cream:c;g.stroke()
+     const fg=ready?ink:cream
+     if(ready){
+       g.save();g.translate(ax,449)
+       if(kind==='jump'){
+         for(const y of [-6,3])poly(fg,[-15,y+4,0,y-5,15,y+4,15,y+10,0,y+1,-15,y+10])
+       }else if(kind==='dodge'){
+         for(const x of [-12,0,12])poly(fg,[x-6,-9,x+3,-9,x+9,0,x+3,9,x-6,9,x,0])
+       }else if(kind==='skill'){
+         poly(fg,[-4,-17,13,-17,3,-4,15,-4,-8,15,-3,3,-14,3])
+       }else{
+         dot(0,4,10,6,fg)
+         for(const x of [-10,0,10])dot(x,-6+Math.abs(x)/4,4,5,fg)
+       }
+       g.restore()
+     }else txt(cd.toFixed(1),ax,450,22,c)
+     txt(title,ax,480,22,fg)
+     zone(ax,465,r*2+16,r*2+16,()=>act(kind))
+   }
+   if(s.team.length>1)pad(271,46,'help','支援','#76e9ab',support,7)
+   pad(570,46,'jump','跳跃','#ffe7b0',jump,.68)
+   pad(705,49,'dodge','闪避',warn?'#ff816a':'#5cdefc',dodge,2)
+   pad(849,56,'skill',['咬击','横扫','突进','尾锤'][lead],gold,skill,4)
  }
  function draw(){
    buttons=[];g.lineJoin='round'
@@ -346,10 +481,10 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    const line=(v:string)=>{box(55,33,699,59,ink,18);txt(v,404,63,22)}
    const next=(v:string,fn:()=>void)=>btn(v,480,463,296,fn)
    if(p==='mail'){
-     for(let i=0;i<9;i++)dot(i*125,521,128,83,'#197564')
+     if(!art.map0)for(let i=0;i<9;i++)dot(i*125,521,128,83,'#197564')
      for(const x of [150,806])dot(x,433,124,20,'#16384655')
-     dragon(0,137,427,1.62);dragon(1,817,425,1.53,-1)
-     leaves(0,555,1.22);leaves(955,548,-1.18)
+     dragon(0,149,427,1.49);dragon(1,813,425,1.37,-1)
+     if(!art.map0){leaves(0,555,1.22);leaves(955,548,-1.18)}
      g.save();g.translate(480,97);g.rotate(-.045)
      const title='恐龙国大冒险'
      txt(title,0,9,77,'#bc4b26',17)
@@ -396,7 +531,9 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      line('营地  /  点伙伴换主战龙，其他伙伴负责支援')
      s.team.forEach((id,i)=>{
        const x=480+(i-(s.team.length-1)/2)*264
+       dot(x,355,109,15,id===s.lead?'#ffcf44bd':'#18374966',3)
        dragon(id,x,355,1.18)
+       zone(x,276,238,175,()=>{s.lead=id;save();sound('climb')})
        btn(names[id]+' Lv.'+(s.xp[id]+1),x,392,203,()=>{s.lead=id;save()},id===s.lead?gold:cream,48)
      })
      if(s.relics)btn('神器 +10  ×'+s.relics,838,153,190,()=>{s.relics--;s.xp[s.lead]+=10;save()})

@@ -3,6 +3,7 @@
 <title>恐龙国大冒险 · 横屏开发预览</title>
 <style>body{margin:0;background:#143343;display:grid;height:100dvh;place-items:center}canvas{width:min(100vw,177.77778dvh);touch-action:none;cursor:pointer}</style>
 <canvas width="960" height="540"></canvas>
+<script src="wechat/art.js"></script>
 <script src="wechat/sound.js"></script>
 <script src="wechat/trail.js"></script>
 <script>
@@ -15,7 +16,7 @@ const sound=soundBank(()=>{
   destroy(){a.removeAttribute('src');a.load()}
  }
 })
-const game=createTrail(canvas.getContext('2d'),k=>localStorage.getItem(k),(k,v)=>localStorage.setItem(k,v),sound)
+const game=createTrail(canvas.getContext('2d'),k=>localStorage.getItem(k),(k,v)=>localStorage.setItem(k,v),sound,loadArt(()=>new Image(),'wechat/'))
 canvas.onpointerdown=e=>{
  const r=canvas.getBoundingClientRect()
  game.press((e.clientX-r.left)*960/r.width,(e.clientY-r.top)*540/r.height)

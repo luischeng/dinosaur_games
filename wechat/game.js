@@ -2,7 +2,8 @@ const sound = require('./sound.js')(()=>wx.createInnerAudioContext())
 const createTrail = require('./trail.js')
 const screen = wx.createCanvas()
 const ctx = screen.getContext('2d')
-const game = createTrail(ctx, k => wx.getStorageSync(k), (k,v) => wx.setStorageSync(k,v),sound)
+const art = require('./art.js')(()=>wx.createImage(),'')
+const game = createTrail(ctx, k => wx.getStorageSync(k), (k,v) => wx.setStorageSync(k,v),sound,art)
 let scale, left, top, last=0, running=true
 function resize(){
   const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
