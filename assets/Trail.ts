@@ -32,7 +32,17 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  let sparks:Array<{x:number,y:number,age:number,points:number}>=[]
  let replay:Save|undefined
  const save=()=>{if(replay)return;try{write(key,JSON.stringify(s));error=false}catch{error=true}}
- const go=(p:string)=>{if(replay&&(p==='egg'||p==='camp')){s=replay;replay=undefined;p='camp'}s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);sparks=[]}
+ // One independent recording per page. End times include reading pauses.
+ const readings:Record<string,{file:string,ends:number[]}>={
+   letter0:{file:'elder',ends:[3.55,7.9,12.2,17.1,22.1]}
+ }
+ let narration=true
+ try{narration=read('echo-narration')!=='0'}catch{}
+ function readPage(){
+   const track=readings[s.step]
+   if(track&&narration&&!muted&&unlocked){time=0;sound('read:'+track.file)}
+ }
+ const go=(p:string)=>{if(readings[s.step]&&audio)audio('stopReader');if(replay&&(p==='egg'||p==='camp')){s=replay;replay=undefined;p='camp'}s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);readPage();sparks=[]}
  const msg=(v:string)=>{hint=v;flash=1.2}
  function restart(){
    const next=fresh(), encoded=JSON.stringify(next)
@@ -680,6 +690,17 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    const unfold=page===0?ease(time/.52):1
    const total=lines.join('').length+12
    let count=p==='portal'?total:Math.floor(Math.max(0,time-(page===0?.52:0))*11)
+   const track=readings[p]
+   if(track&&audio&&unlocked&&narration&&!muted){
+     count=0
+     let start=.52
+     for(let i=0;i<lines.length;i++){
+       const end=track.ends[i]
+       if(time<end){count+=Math.floor(lines[i].length*clamp((time-start)/(end-start)));break}
+       count+=lines[i].length+3
+       start=end
+     }
+   }
    const ready=count>=total
    g.save();g.translate(480,254);g.scale(.9+.1*unfold,.12+.88*unfold)
    box(-329,-211,658,430,'#ad7049',18,4)
@@ -747,7 +768,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      }else zone(480,462,260,144,()=>go('portal'))
    }else{
      txt(ready?'轻点翻页  ›':'轻点显示整页',480,505,21,cream,4)
-     zone(480,270,720,532,()=>{if(!ready)time=20;else go('letter'+(page+1))})
+     zone(480,270,720,532,()=>{if(!ready)time=180;else go('letter'+(page+1))})
    }
  }
  function draw(){
@@ -859,8 +880,16 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      btn(muted?'静音':'声音',bx,by,100,()=>{
        muted=!muted
        try{write('echo-muted',muted?'1':'0')}catch{}
-       music();sound('tap')
+       music();if(!muted)readPage();sound('tap')
      },muted?'#adc1cb':'#9df3cb',48)
+   }
+   if(audio&&readings[p]&&!muted){
+     btn(narration?'关配音':'开配音',888,151,115,()=>{
+       narration=!narration
+       try{write('echo-narration',narration?'1':'0')}catch{}
+       if(narration)readPage();else audio('stopReader')
+     },cream,47)
+     if(narration)btn('重听',888,218,104,readPage,gold,46)
    }
    if(replay){
      btn('返回营地',104,361,156,()=>go('camp'),cream,48)
@@ -883,8 +912,8 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  }
  function pause(){if(s.step==='portal'){time=0;unlocked=false}confirming=false;buttons=[];move=0;if(s.step==='fight'){paused=true;buttons=[]}if(audio)audio('off')}
  if(s.step==='fight')start()
- return {tick,draw,pause,show:music,act,release:()=>move=0,press(x:number,y:number){
-   if(!unlocked){unlocked=true;music()}
+ return {tick,draw,pause,show:()=>{music();readPage()},act,release:()=>move=0,press(x:number,y:number){
+   if(!unlocked){unlocked=true;music();readPage()}
    const b=buttons.slice().reverse().find(([a,d,w,h])=>Math.abs(x-a)<=w/2&&Math.abs(y-d)<=h/2)
    if(b){
      if(s.step!=='fight'&&s.step!=='letter2'&&x<810)sound('tap')

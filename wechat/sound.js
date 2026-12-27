@@ -2,6 +2,13 @@
 function soundBank(make) {
   let music, theme='', cursor=0
   const voices=[]
+  let reader
+  function stopReader(){
+    const old=reader
+    reader=null
+    if(theme==='letter'&&music)music.volume=.57
+    clear(old)
+  }
   function safe(fn) {
     try { fn() } catch(e) { console.warn('Echo audio',e) }
   }
@@ -17,7 +24,20 @@ function soundBank(make) {
     if(player){player.stop();player.destroy()}
   }
   return id=>safe(()=>{
+    if(id==='stopReader'){stopReader();return}
+    if(id.startsWith('read:')){
+      stopReader()
+      const channel=voice(id.slice(5),false,.94)
+      reader=channel
+      if(theme==='letter'&&music)music.volume=.15
+      const done=()=>{if(reader===channel)stopReader()}
+      if(channel.onEnded)channel.onEnded(done)
+      if(channel.onError)channel.onError(done)
+      channel.play()
+      return
+    }
     if(['off','battle','valley','letter','moons','warp'].includes(id)){
+      if(id!=='letter')stopReader()
       if(id==='off'){
         while(voices.length)clear(voices.pop().player)
         cursor=0
