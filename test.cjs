@@ -16,7 +16,7 @@ for(let id=0;id<4;id++){
  for(let i=0;i<25;i++)game.tick(.05)
  game.draw()
  for(let i=0;i<6;i++)tap()
- for(let i=0;i<27;i++)game.tick(.05)
+ for(let i=0;i<74;i++)game.tick(.05)
  game.draw()
  for(let i=0;i<4;i++)tap()
  assert.equal(state().lead,id)

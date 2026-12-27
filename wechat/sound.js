@@ -17,7 +17,7 @@ function soundBank(make) {
     if(player){player.stop();player.destroy()}
   }
   return id=>safe(()=>{
-    if(id==='off'||id==='battle'||id==='valley'){
+    if(['off','battle','valley','letter','moons','warp'].includes(id)){
       if(id==='off'){
         while(voices.length)clear(voices.pop().player)
         cursor=0
@@ -27,7 +27,7 @@ function soundBank(make) {
       music=null
       theme=''
       if(id!=='off'){
-        music=voice(id,true,.32)
+        music=voice(id,id!=='warp',id==='warp'?.83:id==='letter'||id==='moons'?.57:.32)
         music.play()
       }
       theme=id

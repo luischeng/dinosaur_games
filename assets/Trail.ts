@@ -20,13 +20,19 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  const sound=(id:string)=>{if(audio&&unlocked&&!muted&&!paused)audio(id)}
  function music(){
    if(!audio||!unlocked)return
-   audio(muted||paused||['lost','won','crane','choose'].includes(s.step)?'off':s.step==='fight'?'battle':'valley')
+   const p=s.step
+   if(muted||paused||['lost','won','crane','choose'].includes(p))return audio('off')
+   if(p==='portal')return audio('warp')
+   if(['mail','seal','opening','letter0','letter1','letter2'].includes(p))return audio('letter')
+   if(['gate','egg','knock','born'].includes(p)&&s.level===0)return audio('moons')
+   audio(p==='fight'?'battle':'valley')
  }
- const cues:Record<string,string>={seal:'climb',opening:'paper',letter1:'paper',letter2:'paper',portal:'hatch',won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
+ const cues:Record<string,string>={seal:'climb',opening:'paper',letter1:'paper',letter2:'paper',won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
  let aim=0
  let sparks:Array<{x:number,y:number,age:number,points:number}>=[]
- const save=()=>{try{write(key,JSON.stringify(s));error=false}catch{error=true}}
- const go=(p:string)=>{s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);sparks=[]}
+ let replay:Save|undefined
+ const save=()=>{if(replay)return;try{write(key,JSON.stringify(s));error=false}catch{error=true}}
+ const go=(p:string)=>{if(replay&&(p==='egg'||p==='camp')){s=replay;replay=undefined;p='camp'}s.step=p;time=0;buttons=[];move=0;paused=false;save();music();if(cues[p])sound(cues[p]);sparks=[]}
  const msg=(v:string)=>{hint=v;flash=1.2}
  function restart(){
    const next=fresh(), encoded=JSON.stringify(next)
@@ -101,10 +107,10 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(k==='help'&&s.team.length>1&&support<=0){support=7;msg('伙伴支援！');damage(42,true)}
  }
  function tick(dt:number){
-   if(paused||confirming)return
+   if(paused||confirming||(s.step==='portal'&&!unlocked))return
    dt=Math.min(.08,Math.max(0,dt));t+=dt;time+=dt;flash-=dt
    if(s.step==='opening'&&time>=1.12)go('letter0')
-   if(s.step==='portal'&&time>=1.25)go('gate')
+   if(s.step==='portal'&&unlocked&&time>=3.6)go('gate')
    if(s.step==='fall'&&time>=1&&time-dt<1)sound('crash')
    if(s.step==='fall'&&time>=3){climb=0;go('climb')}
    if(s.step==='lower'&&time>=2)go(s.team.length<3?'choose':'lift')
@@ -632,10 +638,32 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      dot(480+drift*133,440-90*drift,14,6,'#89c632',1,-drift*5)
      txt('点亮圆圈，去恐龙国',480,510,22,cream,5)
      if(p==='portal'){
-       const r=44+810*ease(time/1.15)
-       dot(480,440,r,r,'#57ffedac')
-       dot(480,440,r*.83,r*.83,'#104064')
-       for(let i=0;i<24;i++)burst(480+Math.cos(i+time)*r*.9,440+sin(i+time)*r*.9,9,cream)
+       // Match score.mjs: acceleration, vacuum at 2.59, arrival at 2.78.
+       const u=clamp(time/2.59), pull=ease(time/.94)
+       const cx=480+36*sin(7*u)*u,cy=440-170*pull+21*sin(12*u)*u
+       const r=44+670*pull
+       g.save()
+       g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.clip()
+       box(0,0,960,540,'#0b1035')
+       for(let j=0;j<12;j++){
+         const z=(j/12+.36*u+u*u*1.4)%1
+         const size=8+z*z*650
+         g.beginPath();g.arc(cx+sin(j+u*4)*16,cy+sin(j*2+u*5)*13,size,0,Math.PI*2)
+         g.strokeStyle=['#382678','#15568e','#163671','#2463a8'][j%4]
+         g.lineWidth=3+z*35;g.stroke()
+       }
+       for(let i=0;i<88;i++){
+         const z=(i*.618+u*.5+u*u*1.9)%1
+         const a=i*2.4+u*1.7+z*.18,d=z*z*635
+         const x=Math.cos(a),y=sin(a),end=d*(1.1+u*.52)
+         g.beginPath();g.moveTo(cx+x*d,cy+y*d);g.lineTo(cx+x*end,cy+y*end)
+         g.strokeStyle=['#b7fff5','#59d8ff','#e2b9ff'][i%3]
+         g.lineWidth=.5+3*z*z;g.stroke()
+       }
+       const exit=12+21*u+690*ease((time-2.7)/.53)
+       dot(cx,cy,exit+13,exit+13,'#70fffb88')
+       dot(cx,cy,exit,exit,'#e1fff8')
+       g.restore()
      }else zone(480,462,260,144,()=>go('portal'))
    }else{
      txt(ready?'轻点翻页  ›':'轻点显示整页',480,505,21,cream,4)
@@ -648,7 +676,6 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    const p=s.step,l=s.level
    const intro=['mail','seal','opening','letter0','letter1','letter2','portal'].includes(p)
    if(!intro)backdrop(l)
-   backdrop(l)
    const line=(v:string)=>{box(55,33,699,59,ink,18);txt(v,404,63,22)}
    const next=(v:string,fn:()=>void)=>btn(v,480,463,296,fn)
    if(intro)prologue(p)
@@ -658,6 +685,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      box(331,135,298,304,'#536778',80,6)
      for(const a of [-1,0,1])dot(480+52*a,230+22*Math.abs(a),19,39,'#81ffe0',4,a*.43)
      dot(480,321,55,46,'#81ffe0',4)
+     for(let i=0;i<23;i++)dot((i*113+t*18)%960,265+sin(i+t)*118,2,3,'#ceff8c')
      line('两个月亮！岩壁上的三趾脚印和信封上一样。')
      zone(480,300,300,310,()=>go('egg'));next('按下脚印，走进密道',()=>go('egg'))
    } else if(p==='egg'||p==='knock'){
@@ -686,6 +714,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
        zone(x,276,238,175,()=>{s.lead=id;save();sound('climb')})
        btn(names[id]+' Lv.'+(s.xp[id]+1),x,392,203,()=>{s.lead=id;save()},id===s.lead?gold:cream,48)
      })
+     btn('重温序章',480,134,170,()=>{replay=s;s=fresh();go('mail')},gold,48)
      if(s.relics)btn('神器 +10  ×'+s.relics,838,153,190,()=>{s.relics--;s.xp[s.lead]+=10;save()})
      for(let i=0;i<=Math.min(3,s.cleared);i++)btn('0'+(i+1)+' '+levels[i],165+210*i,475,194,()=>{s.level=i;go(i===3?'drive':'brief')},i===Math.min(3,s.cleared)?gold:cream)
    } else if(p==='brief'){
@@ -728,6 +757,10 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      txt(l===3?'四关完成！':'第 '+(l+1)+' 关完成！',480,144,36,gold,7)
      next('返回营地',()=>{s.level=Math.min(3,s.cleared);go('camp')})
    }
+   if(p==='gate'&&time<.85){
+     g.save();g.globalAlpha=(1-time/.85)**2;box(0,0,960,540,'#e1fff8');g.restore()
+   }
+   if(p==='portal'&&!unlocked)txt('轻点继续穿越',480,269,32,cream,6)
    if(['won','born','choose'].includes(p)){
      for(let i=0;i<52;i++){
        const y=(i*97+time*106)%520
@@ -749,7 +782,9 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
        music();sound('tap')
      },muted?'#adc1cb':'#9df3cb',48)
    }
-   if(paused||p!=='fight'&&!intro){
+   if(replay){
+     btn('返回营地',104,361,156,()=>go('camp'),cream,48)
+   }else if(paused||p!=='fight'&&!intro){
      btn('重新开始',paused?480:132,paused?440:137,paused?236:160,()=>{
        confirming=true;resetFailed=false;buttons=[];move=0
      },cream,52)
@@ -766,13 +801,13 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    }
    if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
  }
- function pause(){confirming=false;buttons=[];move=0;if(s.step==='fight'){paused=true;buttons=[]}if(audio)audio('off')}
+ function pause(){if(s.step==='portal'){time=0;unlocked=false}confirming=false;buttons=[];move=0;if(s.step==='fight'){paused=true;buttons=[]}if(audio)audio('off')}
  if(s.step==='fight')start()
  return {tick,draw,pause,show:music,act,release:()=>move=0,press(x:number,y:number){
    if(!unlocked){unlocked=true;music()}
    const b=buttons.slice().reverse().find(([a,d,w,h])=>Math.abs(x-a)<=w/2&&Math.abs(y-d)<=h/2)
    if(b){
-     if(s.step!=='fight'&&x<810)sound('tap')
+     if(s.step!=='fight'&&s.step!=='letter2'&&x<810)sound('tap')
      b[4]()
    }
  }}
