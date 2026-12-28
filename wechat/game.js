@@ -31,7 +31,7 @@ function releaseTouches(e){
 }
 wx.onTouchStart(e=>touchPoints(e,game.press))
 wx.onTouchMove(e=>touchPoints(e,game.slide))
-wx.onTouchEnd(releaseTouches)
+wx.onTouchEnd(e=>e.changedTouches?.length?touchPoints(e,game.drop):game.release())
 wx.onTouchCancel(releaseTouches)
 wx.onHide(()=>{game.pause();running=false})
 wx.onShow(()=>{game.show();last=0;running=true})

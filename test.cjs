@@ -100,13 +100,21 @@ for(let id=0;id<4;id++){
      tap();assert.equal(state().step,'chase')
      for(let j=0;j<5;j++){wait(13);tap(774,465);wait(17)}
      assert.equal(state().step,'caught');assert.equal(state().caught,true)
-     boot();tap();cross('pursuit','tumble')
-     wait(37);assert.equal(state().step,'pit')
-     tap(125,357);tap(423,293);tap(754,382)
-     assert.equal(state().step,'flame');tap();wait(44)
-     assert.equal(state().step,'cook');tap()
-     for(let j=0;j<4;j++)tap()
-     assert.equal(state().step,'stand');tap()
+     boot();tap();cross('pursuit','supply')
+     assert.equal(state().supplied,true)
+     assert.equal(state().milestone,4)
+     labels.clear();tap()
+     assert.equal(state().square,'escort')
+     assert([...labels].some(v=>String(v).includes('130/130')))
+     assert([...labels].some(v=>String(v).includes('100/100')))
+     if(id===0){
+       wait(650);assert.equal(state().step,'lost')
+       tap();tap();tap(340,464)
+       assert.equal(state().square,'escort');assert.equal(state().step,'fight')
+       assert.equal(state().milestone,4)
+     }
+     for(let i=0;i<150&&state().step==='fight';i++){tap(850,465);tap(423,465);wait(5)}
+     require('./rescue-test.cjs')(game,state,tap,wait)
      assert.equal(state().square,'chief')
      assert.equal(state().milestone,4)
      game.pause();game.draw();tap(480,350);boot();tap(165,475)
@@ -122,11 +130,12 @@ for(let id=0;id<4;id++){
      }
      assert(sawCrush)
      assert.equal(state().step,'unlock');assert.equal(state().milestone,5)
-     boot();tap(414,348);tap(414,348);tap(548,348)
-     assert.equal(state().step,'unlock')
-     tap(682,348);assert.equal(state().step,'letterTag')
+     function pack(i){game.press(171+i*165,330);game.drop(798,300);game.draw()}
+     boot();pack(0);boot();pack(0);pack(1)
+     assert.equal(state().packed,3);assert.equal(state().cleared,0)
+     pack(2);assert.equal(state().step,'letterTag')
+     assert.equal(state().packed,7);assert.equal(state().cleared,1)
      tap();assert.equal(state().step,'road')
-     assert.equal(state().cleared,0)
      tap();assert.equal(state().square,undefined)
    }
    if(l>=3){assert.equal(state().step,'crane');tap();wait(45)}

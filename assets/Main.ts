@@ -132,7 +132,10 @@ export class EchoMain extends Component {
       this.trail.slide(p.x,540-p.y,e.getID() ?? 0)
     })
     const release=(e:EventTouch)=>this.trail.release(e.getID() ?? 0)
-    panel.on(Node.EventType.TOUCH_END,release)
+    panel.on(Node.EventType.TOUCH_END,(e:EventTouch)=>{
+      const p=e.getUILocation()
+      this.trail.drop(p.x,540-p.y,e.getID() ?? 0)
+    })
     panel.on(Node.EventType.TOUCH_CANCEL,release)
     game.on(Game.EVENT_HIDE,this.trail.pause,this)
     this.update(1/30)

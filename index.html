@@ -24,7 +24,8 @@ function pointer(e,handle){
 }
 canvas.onpointerdown=e=>pointer(e,game.press)
 window.onpointermove=e=>pointer(e,game.slide)
-window.onpointerup=window.onpointercancel=e=>game.release(e.pointerId)
+window.onpointerup=e=>pointer(e,game.drop)
+window.onpointercancel=e=>game.release(e.pointerId)
 window.onblur=()=>game.release()
 document.onvisibilitychange=()=>{if(document.hidden)game.pause();else game.show()}
 let last=0
