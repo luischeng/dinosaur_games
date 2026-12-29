@@ -21,10 +21,22 @@ module.exports=function rescue(game,state,tap,wait){
   drag(119,420,515,280);drag(119,164,515,280);tap(480,466)
   assert.equal(state().step,'cook')
   drag(119,292,515,280);tap(480,466)
-  tap(305,463);wait(10)
-  for(const i of [1,0,2,1,2]){
-    assert.equal(state().step,'clamber')
-    tap(305+i*174,463);wait(10)
+  assert.equal(new Set(state().spelling.words).size,5)
+  for(let step=0;step<5;step++){
+    const {words,tiles}=state().spelling,word=words[step],cols=Math.ceil(tiles.length/2)
+    const moveTile=(i,j)=>{
+      const n=i<cols?cols:tiles.length-cols
+      drag(364+(i%cols-(n-1)/2)*104,i<cols?354:450,364+(j-(word.length-1)/2)*Math.min(84,640/word.length),214)
+    }
+    const before=state()
+    moveTile([...tiles].findIndex(c=>!word.includes(c)),1)
+    wait(16);assert.deepEqual(state(),before)
+    for(let j=word.length-1;j>=1;j--){
+      const i=[...tiles].findIndex((c,i)=>c===word[j]&&!state().spelling.slots.includes(i))
+      assert(i>=0);moveTile(i,j)
+      assert.equal(state().spelling.slots[j],i)
+    }
+    wait(16)
   }
   assert.equal(state().step,'gateWalk')
   tap(720,465);assert.equal(state().step,'gateWalk')

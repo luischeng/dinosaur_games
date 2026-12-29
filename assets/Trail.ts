@@ -1,6 +1,6 @@
 import { knees, motion, bitePose } from './Motion'
 type Buddy = {attack?:number,armor?:number,nick:string,points:number,bond:number,stats:number[],vigor:number}
-type Save = {woodMask?:number,supplied?:boolean,packed?:number,caught?:boolean,firstStrike?:boolean,obstacles?:Record<string,boolean>,meat?:number[],milestone?:number,spent?:number,potions?:number,buddies?:Record<number,Buddy>,fruit?:number[],growth?:boolean,square?:string, step:string, level:number, team:number[], lead:number, cleared:number, xp:number[], relics:number}
+type Save = {spelling?:{words:string[],step:number,tiles:string,slots:number[]},woodMask?:number,supplied?:boolean,packed?:number,caught?:boolean,firstStrike?:boolean,obstacles?:Record<string,boolean>,meat?:number[],milestone?:number,spent?:number,potions?:number,buddies?:Record<number,Buddy>,fruit?:number[],growth?:boolean,square?:string, step:string, level:number, team:number[], lead:number, cleared:number, xp:number[], relics:number}
 type Enemy = {name:string, hp:number, max:number, x:number}
 const names=['霸王龙','梁龙','原角龙','甲龙']
 const colors=['#6dd671','#53cbd8','#ff9960','#c9a2ff']
@@ -73,10 +73,10 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
  const mines=[550,1030,1460,2030,2460,2850,3420,3830,4400,4920]
  let held:{id:number,x:number,y:number,w:number,h:number}|undefined
  let drag:{id:number,key:string,x:number,y:number,accept:(x:number,y:number)=>void}|undefined
- function draggable(key:string,x:number,y:number,paint:(x:number,y:number)=>void,accept:(x:number,y:number)=>void){
+ function draggable(key:string,x:number,y:number,paint:(x:number,y:number)=>void,accept:(x:number,y:number)=>void,w=122,h=105){
    if(drag?.key===key)paint(drag.x,drag.y)
    else paint(x,y)
-   zone(x,y,122,105,id=>{if(!drag)drag={id,key,x,y,accept}})
+   zone(x,y,w,h,id=>{if(!drag)drag={id,key,x,y,accept}})
  }
  function drop(x:number,y:number,id=0){
    const item=drag
@@ -101,6 +101,8 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(part==='supply')s.supplied=true
    if(part==='caught')s.caught=true
    sprint=boost=ingredients=rope=height=0
+   if(part==='clamber')resumeSpelling()
+   else delete s.spelling
    s.square=part
    s.milestone=completed()
    roll=rest=bump=popupLife=0;signal=-1
@@ -389,7 +391,74 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    box(-44,-9,88,18,'#b36634',7,3)
    dot(37,0,8,8,'#ffe299',2);box(-33,-6,52,4,'#f9b562',2);g.restore()
  }
- const questions:[string,number,number][]=[['2 + 3',5,1],['7 − 4',3,0],['4 + 5',9,2],['10 − 2',8,1],['6 + 7',13,2]]
+ const vocabulary:Record<string,string>={
+   CAN:'可以',TEA:'茶',MILK:'牛奶',CAKE:'蛋糕',SOUP:'汤',BEEF:'牛肉',MENU:'菜单',JUICE:'果汁',
+   SALAD:'沙拉',HONEY:'蜂蜜',FRUIT:'水果',HUNGRY:'饥饿的',CHICKEN:'鸡肉',NOODLES:'面条',
+   DUMPLINGS:'饺子',HAMBURGER:'汉堡包',VEGETABLE:'蔬菜',DELICIOUS:'美味的',
+   SAME:'相同的',QUIET:'安静的',FOLLOW:'跟随',THEY:'他们',THESE:'这些',TASK:'任务',
+   BREAK:'休息',BUSY:'忙碌的',PROBLEM:'问题',ALSO:'也',PEOPLE:'人们',PLEASE:'请',
+   LITTLE:'少量的',HEALTHY:'健康的',DIFFERENT:'不同的',FRIENDLY:'友好的',SCIENCE:'科学',
+   FESTIVAL:'节日',TOGETHER:'一起',PROJECT:'项目',ENJOY:'享受',FAVOURITE:'最喜欢的',
+   SUBJECT:'学科',USUALLY:'通常',SOMETIMES:'有时',REMEMBER:'记得',EXERCISE:'锻炼',
+   ENOUGH:'足够的',BALANCE:'平衡',MANY:'许多',ALWAYS:'总是',ELEVEN:'十一',TWELVE:'十二',
+   WRITE:'写',DEAR:'亲爱的',AFRAID:'害怕的',MINUTE:'分钟',OFTEN:'经常',POPULAR:'受欢迎的',
+   TRAVEL:'旅行',COUNTRY:'国家',FIRST:'第一',MOST:'最多的',WONDERFUL:'精彩的',WELCOME:'欢迎',
+   IMPORTANT:'重要的',BETWEEN:'在两者之间',SHAPE:'形状',NATURAL:'自然的',PICTURE:'图片',
+   DRIVE:'驾驶',WALL:'墙',AUGUST:'八月',TWO:'二',EVERYTHING:'一切',PRINCIPAL:'校长'
+ }
+ function shuffled(items:string[]){
+   for(let i=items.length-1;i>0;i--){
+     const j=Math.floor(Math.random()*(i+1))
+     ;[items[i],items[j]]=[items[j],items[i]]
+   }
+   return items
+ }
+ function dealLetters(){
+   const q=s.spelling!,word=q.words[q.step]
+   const extras=shuffled([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(c=>!word.includes(c)))
+   q.tiles=shuffled([...word.slice(1),...extras.slice(0,Math.max(2,7-word.length))]).join('')
+   q.slots=Array(word.length).fill(-1)
+ }
+ function resumeSpelling(){
+   if(!s.spelling){
+     s.spelling={words:shuffled(Object.keys(vocabulary)).slice(0,5),step:0,tiles:'',slots:[]}
+     dealLetters()
+   }
+   height=rope=s.spelling.step
+   if(s.spelling.slots.slice(1).every(i=>i>=0))rope++
+ }
+ function spellingBoard(){
+   const q=s.spelling!,word=q.words[q.step],gap=Math.min(84,640/word.length)
+   const left=364-(word.length-1)*gap/2
+   box(24,107,680,405,'#102b3df5',24,3)
+   txt('第 '+(q.step+1)+' 题   '+vocabulary[word],364,144,30,gold)
+   for(let i=0;i<word.length;i++){
+     const x=left+i*gap,filled=!i||q.slots[i]>=0
+     box(x-gap/2+3,178,gap-6,72,!i?gold:filled?'#85e6b2':'#36566c',13,2)
+     txt(filled?word[i]:'_',x,214,36,filled?ink:cream)
+   }
+   if(height<rope){txt('拼对啦！  '+word.toLowerCase(),364,342,36,'#85e6b2');return}
+   txt(flash>0?hint:'把下面的字母拖进空格',364,282,21,flash>0?gold:cream)
+   const cols=Math.ceil(q.tiles.length/2)
+   for(let i=0;i<q.tiles.length;i++){
+     if(q.slots.includes(i))continue
+     const n=i<cols?cols:q.tiles.length-cols
+     const x=364+(i%cols-(n-1)/2)*104,y=i<cols?354:450
+     draggable('tile'+i,x,y,(a,b)=>{
+       box(a-42,b-38,84,80,'#ad7542',14)
+       box(a-42,b-41,84,74,cream,14)
+       txt(q.tiles[i],a,b-4,36,ink)
+     },(a,b)=>{
+       const j=Math.round((a-left)/gap)
+       if(Math.abs(b-214)>48||j<1||j>=word.length||q.slots[j]>=0)return
+       if(q.tiles[i]!==word[j]){msg('再试一次，已放好的字母会保留');return}
+       q.slots[j]=i;flash=0;buttons=[]
+       if(q.slots.slice(1).every(index=>index>=0)){rope++;sound('climb')}
+       else sound('tap')
+       save()
+     },96,90)
+   }
+ }
  function walkButton(label:string){
    box(58,60,680,70,ink,22);txt(label,398,95,24)
    btn(walking?'前进中':'按住前进',152,463,164,id=>{
@@ -554,18 +623,9 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      if(ingredients===3)btn('喝汤，去爬绳',480,466,262,()=>chapter('clamber'))
      else txt('锅里已有  '+(ingredients===1?'玉米':ingredients===2?'南瓜':'清水'),515,460,23,cream,4)
    }else{
-     guide='答对一题爬一格  ·  '+rope+' / 5'
+     guide='拼对一个单词爬一格   '+rope+' / 5'
      for(let i=1;i<=5;i++)box(rx-27,367-i*56,54,10,i<=rope?gold:cream,5,2)
-     if(height===rope&&rope<5){
-       const [problem,answer,slot]=questions[rope]
-       box(170,136,425,100,ink,22)
-       txt(problem+' = ?',382,184,42,gold)
-       if(flash>0)txt(hint,380,276,23,cream,5)
-       for(let i=0;i<3;i++)btn(String(answer+i-slot),305+i*174,463,142,()=>{
-         if(i!==slot){msg('再算一算，抓紧绳子！');return}
-         buttons=[];flash=0;rope++;sound('climb')
-       })
-     }
+     spellingBoard()
    }
    box(40,36,701,63,ink,21);txt(guide,390,68,23)
  }
@@ -1039,8 +1099,11 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      return
    }
    if(s.step==='clamber'){
-     height=Math.min(rope,height+dt*3)
+     height=Math.min(rope,height+dt*1.5)
      if(height===5)chapter('gateWalk')
+     else if(height===rope&&s.spelling!.step<rope){
+       s.spelling!.step=rope;dealLetters();save()
+     }
      return
    }
    if(s.step==='tumble'&&time>1.5){sound('crash');chapter('pit');return}
@@ -1976,7 +2039,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('霸王龙扑咬 13',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('单词攀绳 14',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l&&!homePages.includes(p))btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)
@@ -2019,6 +2082,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
  }
  function pause(){if(s.step==='portal'){time=0;unlocked=false}confirming=false;buttons=[];release();if(s.step==='fight'||inSquare()||s.step==='practice'||s.step==='orchard'){paused=true;buttons=[]}if(audio)audio('off')}
+ if(s.step==='clamber'){resumeSpelling();save()}
  if(s.step==='fight')start()
  return {tick,draw,pause,show:()=>{music();readPage()},act,release,slide,drop,press(x:number,y:number,id=0){
    if(!unlocked){unlocked=true;music();readPage()}
