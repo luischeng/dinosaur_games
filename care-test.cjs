@@ -22,6 +22,16 @@ for(let lead=0;lead<4;lead++){
   }
   boot();attempt();assert.equal(state().step,'lost')
   tap(480,463);tap(480,463);tap(619,464);home()
+  const initial=data
+  labels.clear();tap(72,62);assert(labels.has('1 / 5'))
+  tap(490,383);tap(314,62);tap(173,62);assert.equal(data,initial)
+  for(let page=2;page<=5;page++){
+    labels.clear();tap(746,438);assert(labels.has(page+' / 5'))
+  }
+  labels.clear();tap(214,438);assert(labels.has('4 / 5'))
+  tap(799,99);assert.equal(data,initial)
+  tap(72,62);for(let j=0;j<5;j++)tap(746,438)
+  assert.equal(data,initial)
   tap(142,422);tap(280,236);tap(360,236)
   boot();assert.equal(state().buddies[lead].nick,'小豆')
   tap(509,483)

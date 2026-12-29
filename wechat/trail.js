@@ -929,10 +929,45 @@ function createTrail(g    , read                   , write                      
    }
    dot(x+5,y-17,9,4,'#65c982',2,-.6)
  }
+ let guidePage=-1
+ const guidePages=[
+   ['一封来自恐龙国的信','破壳节快到了，机械兵却偷偷运走了恐龙蛋！','孵出你的第一只小恐龙，和它一起去救伙伴。','回到营地，点选出战伙伴，再点下方的关卡出发。','从破壳广场出发，把小家伙们送回家吧！'],
+   ['跑起来，追上鼠龙大盗','森林小道上按住前进，松手就停。靠近倒木时跳跃。','红灯停，绿灯行。走廊里看见机械拳预警就闪避。','追鼠龙大盗时，等指针进入绿色区域再点冲刺。','追运输车时跳过地雷，追上后能拿到生命补给。'],
+   ['怎么打败机械兵','第一关靠近敌人再点普攻，每隔一秒能打一次。','看见红色预警就闪避，别让机械拳打中你。','每场战斗只能放一次大招，第一关能打掉三成血。','第二关起伙伴会自动普攻，点敌人可以切换目标。'],
+   ['爬出陷阱，找回恐龙蛋','把五根木头拖进营火圈，点火，把玉米和南瓜拖进锅。','看中文和首字母拼单词，拼对五个就能爬出井口。','拼错不掉下去，也不扣币。放对的字母会留下。','用钥匙开仓库门。打赢后，把三颗蛋拖进背包再打开地图。'],
+   ['和伙伴一起长大','点食物下面的数量喂食。每攒满 150 点经验进一阶。','摸摸头能增加亲密度，去训练场可以练习本领。','去果园免费采集，或用恐龙币在商店购买食物和药水。','打输了就回农场免费补满血，再继续挑战。']
+ ]
+ function showGuide(page       ){guidePage=page;buttons=[];release()}
+ function drawGuide(){
+   buttons=[]
+   const [heading,...lines]=guidePages[guidePage]
+   box(0,0,960,540,'#071925cf')
+   box(66,39,828,462,ink,30,4)
+   box(82,54,796,432,'#fff2cf',22)
+   box(109,76,134,44,'#216356',20)
+   txt('游戏说明',176,98,22,cream)
+   txt(heading,480,99,28,ink)
+   btn('关闭',799,99,103,()=>showGuide(-1),'#ffc27a',48)
+   lines.forEach((line,i)=>{
+     const y=178+60*i
+     dot(132,y,7,7,'#228278')
+     txt(line,493,y,23,ink)
+   })
+   if(guidePage>0)btn('上一页',214,438,158,()=>showGuide(guidePage-1),'#9fdfca',56)
+   txt((guidePage+1)+' / '+guidePages.length,480,438,23,ink)
+   const last=guidePage===guidePages.length-1
+   btn(last?'知道了':'下一页',746,438,158,()=>showGuide(last?-1:guidePage+1),gold,56)
+ }
  function homeScene(){
    const p=s.step,b=buddy(),id=s.lead,n=rank()
    box(0,0,960,540,'#10283c59')
-   btn('回营地',116,62,138,()=>go('camp'),cream,48)
+   if(p==='home'){
+     dot(72,65,34,34,ink)
+     dot(72,62,32,32,'#90f0d1',3)
+     txt('游戏',72,52,18,ink);txt('说明',72,73,18,ink)
+     zone(72,62,80,80,()=>showGuide(0))
+   }
+   btn('回营地',p==='home'?173:116,62,p==='home'?114:138,()=>go('camp'),cream,48)
    const heading=(label       )=>txt(label,p==='home'?575:480,62,26,cream,6)
    const back=()=>{flash=0;go('home')}
    if(p==='home'){
@@ -959,7 +994,7 @@ function createTrail(g    , read                   , write                      
        txt(menu()[i],x,325,20)
        btn('×'+(basket()[i]||0),x,383,101,()=>feed(i),basket()[i]?cream:'#92a9ba',51)
      })
-     btn('商店 · '+coins(),298,65,144,openShop,gold,47)
+     btn('商店 · '+coins(),314,62,144,openShop,gold,47)
      btn('去果园',509,483,151,()=>{round=0;pick=1;go('orchard')},'#a2efb6')
      btn('训练场',680,483,151,()=>{flash=0;course=score=0;lastTry=-1;go('practice')},gold)
      if(['chief','approach','escort','tumble'].includes(s.square||''))btn(s.square==='escort'?'再战小兵':boss()?'再战首领':'陷阱求生',851,483,151,retry,'#ffaf78')
@@ -2095,7 +2130,7 @@ function createTrail(g    , read                   , write                      
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('单词攀绳 14',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('游戏说明 15',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l&&!homePages.includes(p))btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)
@@ -2135,6 +2170,7 @@ function createTrail(g    , read                   , write                      
      btn('确认清除',607,355,198,restart,'#ff9379')
    }
    if(market)shop()
+   if(p==='home'&&guidePage>=0)drawGuide()
    if(error)txt('无法保存进度',480,23,18,'#ffcdc4',4)
  }
  function pause(){if(s.step==='portal'){time=0;unlocked=false}confirming=false;buttons=[];release();if(s.step==='fight'||inSquare()||s.step==='practice'||s.step==='orchard'){paused=true;buttons=[]}if(audio)audio('off')}
