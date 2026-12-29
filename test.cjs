@@ -130,12 +130,13 @@ for(let id=0;id<4;id++){
      }
      assert(sawCrush)
      assert.equal(state().step,'unlock');assert.equal(state().milestone,5)
-     function pack(i){game.press(171+i*165,330);game.drop(798,300);game.draw()}
-     boot();pack(0);boot();pack(0);pack(1)
+     function pack(i){game.press(105+i*262,247);game.drop(798,300);game.draw()}
+     boot();game.press(236,247);game.drop(798,300);assert(!state().packed)
+     pack(0);boot();pack(0);pack(1)
      assert.equal(state().packed,3);assert.equal(state().cleared,0)
-     pack(2);assert.equal(state().step,'letterTag')
-     assert.equal(state().packed,7);assert.equal(state().cleared,1)
-     tap();assert.equal(state().step,'road')
+     pack(2);assert.equal(state().step,'rescued');boot()
+     assert.equal(state().packed,7);assert.equal(state().cleared,0)
+     tap();assert.equal(state().step,'road');assert.equal(state().cleared,1)
      tap();assert.equal(state().square,undefined)
    }
    if(l>=3){assert.equal(state().step,'crane');tap();wait(45)}

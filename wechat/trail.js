@@ -43,7 +43,7 @@ function motion(id       ,clip       ,clock       ){
 }
 
                                                                                                              
-                                                                                                                                                                                                                                                                                                                                                                    
+                                                                                                                                                                                                                                                                                                                                                                                     
                                                            
 const names=['霸王龙','梁龙','原角龙','甲龙']
 const colors=['#6dd671','#53cbd8','#ff9960','#c9a2ff']
@@ -107,7 +107,8 @@ function createTrail(g    , read                   , write                      
    music()
  }
  // The square checkpoint survives a camp visit, including a detour to another level.
- const scenes=['grove','trail','entry','hall','ambush','reinforce','escape','chase','missed','caught','pursuit','supply','approach','gateWalk','tumble','pit','flame','cook','clamber','stand','unlock','letterTag','road']
+ const warehouse=['keyReady','openingDoor','inside','charge','rescued']
+ const scenes=[...warehouse,'grove','trail','entry','hall','ambush','reinforce','escape','chase','missed','caught','pursuit','supply','approach','gateWalk','tumble','pit','flame','cook','clamber','stand','unlock','letterTag','road']
  const inSquare=()=>s.level===0&&scenes.includes(s.step)
  const onPath=()=>s.step==='trail'||s.step==='hall'||s.step==='pursuit'
  const boss=()=>s.level===0&&s.square==='chief'
@@ -139,6 +140,7 @@ function createTrail(g    , read                   , write                      
    s.milestone=completed()
    if(part==='complete'){delete s.square;finish();return}
    if(part==='grove'){delete s.supplied;delete s.packed}
+   if(part==='approach'||part==='flame')delete s.woodMask
    if(part==='supply')s.supplied=true
    if(part==='caught')s.caught=true
    sprint=boost=ingredients=rope=height=0
@@ -390,7 +392,24 @@ function createTrail(g    , read                   , write                      
    const f=(time%1.5)/1.5,ready=f>=.26&&f<=.76&&boost<=0
    const ground=art.land3||art.map0
    if(ground)g.drawImage(ground,-time*38,0,1440,540)
-   for(let j=0;j<16;j++)dot(j*80-time*350%80,388+j%4*11,19,4,'#7c482d77')
+   // Scenery only. The sprint rhythm and deadline are independent of the road.
+   box(0,330,960,210,'#b07343')
+   box(0,346,960,68,'#dc9d5d')
+   for(let j=0;j<12;j++){
+     const a=j*100-time*290%100
+     dot(a,333+sin(j*3)*3,68,12,'#d79957')
+     dot(a,357,35,3,'#efb775')
+   }
+   for(let j=0;j<5;j++){
+     const a=(j*340+1700-time*350%1700)%1700-130
+     if(j%2){
+       dot(a,390,53,11,'#f6c781');dot(a,387,48,9,'#965631');dot(a-4,384,38,6,'#673b2e')
+     }else{
+       poly('#f3c57b',[a-82,349,a-38,336,a+5,314,a+37,331,a+83,349])
+       poly('#c68143',[a+5,314,a+37,331,a+83,349,a-18,349])
+     }
+     for(let i=0;i<8;i++)dot(a+i*41,365+(i*17)%45,4+i,2,i%2?'#ad693d':'#ffcc84')
+   }
    const x=170+80*sprint+24*sin(boost*6)
    for(let i=0;i<5;i++)dot(x-88-(time*230+i*25)%105,361-6*i,12,6,'#fff2bc99')
    dragon(s.lead,x,375-10*Math.abs(sin(t*12)),1.12)
@@ -407,7 +426,7 @@ function createTrail(g    , read                   , write                      
      else{msg('等指针进入绿色！');flash=.45}
    },ready?gold:cream,70)
  }
- const sticks=[[125,357],[423,293],[754,382]]
+ const sticks=[[125,357],[158,166],[410,187],[704,164],[754,382]]
  function timber(x       ,y       ,angle       ){
    g.save();g.translate(x,y);g.rotate(angle)
    box(-44,-9,88,18,'#b36634',7,3)
@@ -420,29 +439,109 @@ function createTrail(g    , read                   , write                      
      held={id,x:152,y:463,w:164,h:75};walking=true
    },'#93efd2',75)
  }
- function shelf(){
-   box(665,225,267,125,ink,15,4)
-   for(let i=0;i<3;i++)egg(715+i*79,283,.76,colors[i])
-   box(651,323,293,23,'#aa673e',8,3)
+ function wellWall(scroll       ){
+   box(0,0,960,540,'#243747')
+   for(let j=-1;j<9;j++){
+     const y=j*76-scroll%76
+     for(let i=-1;i<6;i++){
+       const x=i*192+(j%2)*96
+       box(x,y,189,73,i===0||i===4?'#425465':'#526070',13)
+       box(x+13,y+5,154,5,'#82919b55',2)
+     }
+   }
+   box(0,0,960,540,'#101b2b55')
+ }
+ function trap(falling        ){
+   const f=falling?time:0
+   if(f>.68){
+     wellWall((f-.68)*610)
+     for(let i=0;i<8;i++)timber(175+i*92,(f-.68)*424+sin(i)*87,f*5+i)
+     dragon(s.lead,535,80+330*ease((f-.68)/.82),1)
+     return
+   }
+   wagon(100,340)
+   dot(640,383,138,35,'#926441',4);dot(640,382,123,30,'#101929')
+   g.save();g.beginPath();g.rect(0,0,960,411);g.clip()
+   for(let i=0;i<6;i++){
+     const x=543+i*39
+     g.save();g.translate(x,374+sin(i)*3+170*ease((f-i*.024)/.54))
+     g.rotate(.09*sin(i*3)+(i-2.5)*f*1.5)
+     box(-17,-22,34,50,'#ac693a',4,2);box(-13,-20,6,42,'#e4a15c',2)
+     dot(5,-14,3,3,ink);g.restore()
+   }
+   for(let i=0;i<16;i++)dot(541+i*13,373+sin(i*4)*17+f*240,10,4,i%2?'#afaf4a':'#e0bb5a',0,i+f*6)
+   dragon(s.lead,falling?640:185+travel,374+f*f*460,1)
+   g.restore()
+   if(falling)txt('咔嚓！木板断了！',480,161,30,cream,7)
+   else walkButton('车辙断了……跟着脚印往前走')
+ }
+ function entrance(){
+   const p=s.step,opening=p==='openingDoor',atDoor=p!=='gateWalk'||travel>=455
+   const lift=opening?ease(time/1.1):0
+   box(453,158,466,230,'#987055',7,5)
+   for(let i=0;i<15;i++)box(460+i*30,163,6,218,'#694737')
+   poly('#683d32',[414,164,684,37,953,164],5)
+   poly('#c56742',[410,152,684,24,958,152,954,169,684,48,414,169],4)
+   box(586,141,264,245,ink,7,5)
+   g.save();g.beginPath();g.rect(595,151,246,231);g.clip()
+   for(let i=0;i<8;i++){
+     const y=151+i*29-lift*235
+     box(595,y,246,29,'#89929b',3,2);box(601,y+3,230,5,'#cbd1d5')
+     for(const x of [608,828])dot(x,y+16,4,4,'#444d54')
+   }
+   box(683,244-lift*235,72,62,'#485664',10,4)
+   dot(719,268-lift*235,11,11,gold);box(714,268-lift*235,10,22,gold)
+   g.restore()
+   box(588,95,262,51,'#ffce74',10,4);txt('恐龙蛋仓库',719,121,25,ink)
+   dragon(s.lead,atDoor?592+lift*115:137+travel,376,1-.3*lift)
+   if(!atDoor){
+     btn('按住前进',152,463,164,id=>{held={id,x:152,y:463,w:164,h:75};walking=true},'#93efd2',75)
+     txt('走到铁门前',342,462,22,cream,4)
+   }else if(p==='gateWalk')btn('拿出钥匙',720,465,218,()=>chapter('keyReady'))
+   else if(!opening){
+     dot(601,245,18,18,gold,3);dot(601,245,8,8,ink)
+     box(617,240,55,10,gold);box(657,244,9,16,gold)
+     const turnKey=()=>{sound('motor');chapter('openingDoor')}
+     zone(718,270,135,134,turnKey);btn('打开铁门',720,465,218,turnKey)
+   }
+ }
+ const stations=[105,236,367,498,629]
+ function workshop(scan=false){
+   box(0,0,960,540,'#192d41')
+   const offset=s.step==='inside'?travel:455
+   for(let j=0;j<9;j++){
+     const x=j*146-offset%146
+     box(x,20,136,344,'#30485a',8)
+     box(x+8,35,119,11,'#ffc571',4)
+     poly('#ffeab414',[x+8,49,x+127,49,x+190,346,x-65,346])
+     box(x,372,140,168,'#486075',5)
+   }
+   for(const y of [98,132]){box(0,y,960,17,'#152635');box(0,y+3,960,5,'#6b8a99')}
+   box(0,366,960,8,gold)
+   for(let i=0;i<5;i++){
+     const x=stations[i]+455-offset,y=295
+     const a=x
+     box(a-56,y,112,69,'#486373',10,4)
+     box(a-60,y-6,120,15,'#a2c3c9',5,3)
+     for(let j=0;j<3;j++)dot(a-34+j*16,y+25,5,5,sin(t*4+i+j)>0?'#78ffcb':'#35515b')
+     for(let j=0;j<3;j++)box(a+14,y+19+j*10,30,5,ink,2)
+     txt('0'+(i+1),a-16,y+49,16,cream)
+     if(i%2===1){box(a-38,246,76,40,'#a77850',4,3);box(a-5,246,10,40,gold)}
+     else if(!scan)egg(a,250,.79,colors[i/2])
+   }
  }
  function pitScene(){
    const p=s.step
-   if(p==='approach'||p==='tumble'){
-     const falling=p==='tumble'
-     wagon(115,340)
-     if(falling)dot(640,380,154,42,'#18202e',4)
-     g.save();g.beginPath();g.rect(0,0,960,392);g.clip()
-     dragon(s.lead,falling?640:185+travel,374+(falling?230*ease(time/.8):0),1)
-     g.restore()
-     if(falling)txt('糟糕，脚下是空的！',480,161,30,cream,7)
-     else walkButton('车辙断了……跟着脚印往前走')
-     return
-   }
+   if(p==='approach'||p==='tumble'){trap(p==='tumble');return}
+   wellWall(0)
+   box(0,394,960,146,'#423e40')
    const climbing=p==='clamber',lit=p==='cook'||climbing
    const rx=827
    box(rx-7,0,14,342,'#b47c40',6,3)
    for(let j=0;j<16;j++)dot(rx,j*21,9,4,'#ffda87',1,-.5)
-   for(let j=0;j<3;j++)timber(515,383+j*6,(j-1)*.28)
+   const wood=s.woodMask||0
+   const count=sticks.filter((_,i)=>wood&(1<<i)).length
+   for(let j=0;j<(p==='pit'?count:5);j++)timber(515,370+j*6,(j-2)*.24)
    if(lit){
      const glow=g.createRadialGradient?.(515,350,12,515,350,216)
      if(glow){glow.addColorStop(0,'#ffb031b0');glow.addColorStop(1,'#ff821100');g.fillStyle=glow;g.fillRect(295,130,440,440)}
@@ -462,12 +561,20 @@ function createTrail(g    , read                   , write                      
    dragon(s.lead,climbing?rx-55:288,climbing?367-56*height:378,climbing?.72:1)
    let guide=''
    if(p==='pit'){
-     guide='拖一根木头到营火圈，给伙伴暖暖身子'
+     guide='把井边的木头拖进营火圈   '+count+' / 5'
      dot(515,381,91,34,'#ffcc5766',3)
      txt('营火圈',515,438,22,gold,4)
-     sticks.forEach(([x,y],i)=>draggable('log'+i,x,y,(a,b)=>{
-       dot(a,b,58,24,'#ffce5355');timber(a,b,-.22)
-     },(a,b)=>{if(Math.abs(a-515)<96&&Math.abs(b-381)<62){sound('climb');chapter('flame')}}))
+     sticks.forEach(([x,y],i)=>{
+       if(wood&(1<<i))return
+       draggable('log'+i,x,y,(a,b)=>{
+         dot(a,b,58,24,'#ffce5355');timber(a,b,-.22)
+       },(a,b)=>{
+         if(Math.abs(a-515)>=96||Math.abs(b-381)>=62)return
+         s.woodMask=(s.woodMask||0)|(1<<i);sound('climb')
+         if(s.woodMask===31)chapter('flame')
+         else save()
+       })
+     })
    }else if(p==='flame'){
      guide='木柴运回来了！咱们煮一锅热汤吧'
      btn('点火烧饭',480,466,235,()=>{sound('power');chapter('cook')})
@@ -545,34 +652,52 @@ function createTrail(g    , read                   , write                      
      }else if(p==='supply'){
        wagon(754,353);dragon(s.lead,217,373);robot(495,365,false,false,true)
        say('追上运输车  ·  车尾补给箱','咔嗒！补给到手。生命 100 → 130，持续到本关结束。','护车小兵挡住了去路。它的生命仍是 100。','迎战护车小兵','escort')
-     }else if(p==='gateWalk'){
-       box(590,152,290,231,'#557085',14,5)
-       box(636,210,198,173,ink,8,4)
-       box(611,162,248,49,gold,10,3);txt('恐龙蛋仓库',735,186,24,ink)
-       egg(751,332,.76)
-       dragon(s.lead,185+travel,376)
-       if(travel<455)walkButton('那扇门后面传来了敲蛋壳的声音……')
-       else btn('进入仓库',720,465,218,()=>chapter('stand'))
-     }else if(p==='stand'){
-       dragon(s.lead,205,380);shelf();robot(551,377,false,false)
+     }else if(['gateWalk','keyReady','openingDoor'].includes(p)){
+       entrance()
+     }else if(p==='inside'){
+       workshop();dragon(s.lead,146+travel*.48,380)
+       walkButton('往仓库深处走，看看是谁在操纵机器')
+     }else if(p==='charge'||p==='stand'){
+       workshop()
+       const u=p==='stand'?1:ease((time-.48)/1.17)
+       const x=866-315*u
+       dragon(s.lead,364-u*159,380);robot(x,377-10*Math.abs(sin(u*15)),false,false)
+       if(p==='charge'){
+         box(x-139,167,201,62,cream,21,3);txt('嘿嘿嘿……',x-43,198,21,ink)
+         const faceY=311-10*Math.abs(sin(u*15))
+         box(x-42,faceY-23,82,47,ink,15,2)
+         for(const side of [-1,1])dot(x+side*17,faceY-9,11,4,'#ff6348',0,-side*.38)
+         poly(cream,[x-23,faceY+4,x,faceY+10,x+25,faceY+1,x+10,faceY+16,x-9,faceY+17])
+         for(let i=0;i<6;i++)box(x+46+i*16,305+i*11,54,3,'#ffcf68')
+         if(u>0&&u<1)for(let i=0;i<8;i++)dot(x+36+i*17,375-i*3,12,6,'#ffdb9688')
+       }else
        say('恐龙蛋仓库  ·  小机器人','“嘿嘿，那口陷阱是我挖的！你居然爬出来了？”','机械拳每秒一击。留一次闪避，躲开它的碾压！','夺回龙蛋','chief')
      }else if(p==='unlock'){
-       txt('把三颗恐龙蛋拖进背包，送它们回家',443,106,29,cream,6)
+       workshop(true)
+       txt('找到机器上的三颗蛋，拖进背包',420,85,28,cream,6)
        const mask=s.packed||0
        box(697,238,202,165,'#945332',38,5)
        box(685,228,226,58,'#f5b45f',24,5)
        box(717,305,162,75,'#c28042',19,4)
        txt('背包  '+[1,2,4].filter(k=>mask&k).length+'/3',798,343,24,cream,4)
-       box(87,387,500,25,'#a76947',8,4)
+
        for(let i=0;i<3;i++){
          if(mask&(1<<i)){egg(742+i*56,250,.49,colors[i]);continue}
-         draggable('egg'+i,171+i*165,330,(x,y)=>egg(x,y,1.16,colors[i]),(x,y)=>{
+         draggable('egg'+i,stations[i*2],247,(x,y)=>egg(x,y,.92,colors[i]),(x,y)=>{
            if(x<680||x>920||y<208||y>416)return
            s.packed=(s.packed||0)|(1<<i);sound('rattle')
-           if(s.packed===7){delete s.supplied;awardLevel();chapter('letterTag')}
+           if(s.packed===7){delete s.supplied;chapter('rescued');sound('win')}
            else save()
          })
        }
+     }else if(p==='rescued'){
+       workshop(true)
+       const y=204-260*(1-ease(time/.42))
+       box(196,y-103,568,222,ink,33,5)
+       txt('营救成功！',480,y-53,43,gold)
+       for(let i=0;i<3;i++)egg(393+i*87,y+32,.72,colors[i])
+       txt('三颗蛋都安全了！  ·  余额 '+coins()+' 恐龙币',480,y+90,22,cream)
+       btn('打开地图',480,465,250,()=>{awardLevel();chapter('road')})
      }else if(p==='letterTag'){
        dragon(s.lead,185,382)
        for(let i=0;i<3;i++)egg(425+i*120,316+sin(t*4+i)*4,1.15,colors[i])
@@ -583,7 +708,7 @@ function createTrail(g    , read                   , write                      
        for(let j=0;j<18;j++)dot(257+j*26,283+sin(j*.4)*31,5,5,j<time*10?'#c25929':'#b79363')
        egg(241,276,.65);dot(721,279,24,32,'#86c64f',4,.5)
        txt('破壳广场',241,351,22,ink);txt('豆豆农场',721,351,22,ink)
-       say('送蛋小队  ·  第一站','沿着绿色脚印走，穿过豆豆农场，就能找到第一户人家。','小家伙用鼻尖推了推地图。好，咱们送它们回家！','收好地图，准备出发','complete')
+       say('豆豆农场已解锁  ·  送蛋小队第一站','沿着绿色脚印走，穿过豆豆农场，就能找到第一户人家。','小家伙用鼻尖推了推地图。好，咱们送它们回家！','收好地图，准备出发','complete')
      }
    }
    btn('Ⅱ',onPath()?704:852,onPath()?60:151,75,pause,cream,52)
@@ -601,8 +726,8 @@ function createTrail(g    , read                   , write                      
  const tasks=['孵化最后一颗蛋','初次击败机械兵','突破机械兵包围','追上运输车','击败小机器人']
  function progress(){
    const q=s.square||''
-   if(s.cleared||['unlock','letterTag','road'].includes(q))return 5
-   if(survival.includes(q)||['supply','escort','approach','gateWalk','stand','chief'].includes(q))return 4
+   if(s.cleared||['unlock','rescued','letterTag','road'].includes(q))return 5
+   if(warehouse.includes(q)||survival.includes(q)||['supply','escort','approach','gateWalk','stand','chief'].includes(q))return 4
    if(['escape','chase','missed','caught','pursuit'].includes(q))return 3
    if(['reinforce','guards'].includes(q))return 2
    return s.team.length?1:0
@@ -948,9 +1073,12 @@ function createTrail(g    , read                   , write                      
    if(s.step==='lower'&&time>=2)go(s.team.length<3?'choose':'lift')
    if(s.step==='raising'&&time>=2)finish()
    if(s.step==='chase'){chaseTick(dt);return}
-   if(s.step==='approach'||s.step==='gateWalk'){
+   if(s.step==='openingDoor'&&time>=1.36){chapter('inside');return}
+   if(s.step==='charge'&&time>=1.65){chapter('stand');return}
+   if(s.step==='approach'||s.step==='gateWalk'||s.step==='inside'){
+     if(s.step==='inside'&&travel>=455){chapter('charge');sound('motor');return}
      if(walking)travel=Math.min(455,travel+185*dt)
-     if(travel>=455&&s.step==='approach')chapter('tumble')
+     if(travel>=455&&s.step==='approach'){sound('crash');chapter('tumble')}
      return
    }
    if(s.step==='clamber'){
@@ -958,7 +1086,7 @@ function createTrail(g    , read                   , write                      
      if(height===5)chapter('gateWalk')
      return
    }
-   if(s.step==='tumble'&&time>.95){sound('crash');chapter('pit');return}
+   if(s.step==='tumble'&&time>1.5){sound('crash');chapter('pit');return}
    if(onPath()){advanceRoad(dt);return}
    if(s.step!=='fight')return
    // Freeze both combatants and lock the target through the cinematic.
@@ -1050,6 +1178,7 @@ function createTrail(g    , read                   , write                      
      else if(cycle<1&&id===7){clip='spring';clock=1-cycle}
      else if(cycle<.22&&Math.abs(enemy[turn%enemy.length].x-x)<190){clip='attack';clock=.22-cycle}
    }
+   if(hero&&walking&&!onPath()&&inSquare()){clip='run';clock=travel/210}
    if(s.step==='chase'&&hero){clip='run';clock=time*1.4}
    if(onPath()&&hero){
      if(air>0){clip='jump';clock=.84-air}
@@ -1360,7 +1489,7 @@ function createTrail(g    , read                   , write                      
    const zoom=ease(u/.2)*(1-ease((u-.78)/.22))
    if(l===3){g.save();g.translate(0,39);g.scale(.81,1);crane(170);g.restore()}
    if(l===2)car(860,372)
-   if(!l){if(boss())shelf();else if(s.square==='escort')wagon(800,345);else egg(852,327,1.08)}
+   if(!l){if(boss())workshop();else if(s.square==='escort')wagon(800,345);else egg(852,327,1.08)}
    if(active){
      g.save();g.globalAlpha=.58*zoom;box(0,0,960,540,'#111137')
      for(let j=0;j<28;j++){
@@ -1855,7 +1984,7 @@ function createTrail(g    , read                   , write                      
      txt(l===3?'四关完成！':'第 '+(l+1)+' 关完成！',480,144,36,gold,7)
      next(s.growth?'见证成长':'返回营地',()=>{s.level=Math.min(3,s.cleared);if(s.growth){delete s.growth;go('grow')}else go('camp')})
    }
-   if(['reinforce','escape','caught','stand','unlock'].includes(p)||p==='born'&&!l){
+   if(['reinforce','escape','caught','stand'].includes(p)||p==='born'&&!l){
      box(342,184,276,42,ink,18);coin(381,205)
      txt('余额 '+coins()+' 恐龙币',499,205,20,gold)
    }
@@ -1871,7 +2000,7 @@ function createTrail(g    , read                   , write                      
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('仓库救援 11',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('铁门仓库 12',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l&&!homePages.includes(p))btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)
