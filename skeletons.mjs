@@ -1,6 +1,6 @@
 // Build the 3.8 JSON, atlas and source image as one import unit per actor.
 import {mkdirSync,copyFileSync,writeFileSync} from 'node:fs'
-import {heights,knees,anchors,moves,motion} from './assets/Motion.ts'
+import {heights,knees,anchors,moves,motion,biteKeys} from './assets/Motion.ts'
 const root='assets/resources'
 mkdirSync(root+'/rigs',{recursive:true})
 for(let i=0;i<4;i++)copyFileSync('wechat/art/map'+i+'.jpg',root+'/map'+i+'.jpg')
@@ -25,6 +25,7 @@ for(const [id,h] of heights.entries()){
    bone('leg'+i,1,u,row[0]-.09)
    bone('foot'+i,bones.length-1,u,row[0]+.055)
  }
+ if(id===0)bone('jaw',3,241/320,58/h)
  const uvs=[],vertices=[],triangles=[],cols=24,rows=20
  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
    const u=i/cols,v=j/rows
@@ -42,7 +43,12 @@ for(const [id,h] of heights.entries()){
    const face=id<4?1:-1
    const neck=smooth(.55+face*(u-a[0])*5)*smooth((a[1]+.25-v)*4)
    const skull=neck*smooth(.6+face*(u-a[2])*6+(a[3]-v)*1.6)
-   assign(3,skull);assign(2,neck-skull)
+   if(id===0){
+     const headWeight=smooth((u-.53)*11)*smooth((.525-v)*14)
+     const jaw=headWeight*smooth((u-.73)*26)*smooth((v-.344)*25)
+     assign(bones.length-1,jaw);assign(3,headWeight-jaw)
+     assign(2,neck*(1-headWeight))
+   }else{assign(3,skull);assign(2,neck-skull)}
    const tail=smooth(.5+face*(a[4]-u)*5)
    const tip=tail*smooth(.5+face*(a[6]-u)*5)
    assign(5,tip);assign(4,tail-tip)
@@ -72,6 +78,15 @@ for(const [id,h] of heights.entries()){
        const [x]=origins[n+5]
        const relative=up-rise-x*Math.sin(lean*Math.PI/180)
        ;(tracks['leg'+n].scale??=[]).push({time,x:1,y:round(Math.max(.46,1-relative/(h*(1-row[0]+.09))))})
+     }
+   }
+   if(id===0&&clip==='skill'){
+     tracks.head.scale=[];tracks.head.translate=[]
+     for(const [u,size,angle] of biteKeys){
+       const time=round(u*.64)
+       tracks.head.scale.push({time,x:size,y:size})
+       tracks.head.translate.push({time,x:round((320*a[2]-196)*(size-1)),y:round((88-h*a[3])*(size-1))})
+       rotate('jaw',time,-angle)
      }
    }
    animations[clip]={bones:tracks}

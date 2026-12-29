@@ -41,3 +41,16 @@ export function motion(id:number,clip:string,clock:number){
  if(id===4||id===5){pose[2]*=.5;pose[1]*=.5}
  return pose
 }
+
+// Normalized timing shared by the WeChat cutout and Spine bone timelines.
+// Lower jaw angles are clockwise in image space. Close once, at the damage frame.
+export const biteKeys=[
+ [0,1,0],[.12,1.12,0],[.32,2.12,8],[.43,2.22,10],
+ [.5,2.22,-31],[.59,2.16,-31],[.76,1.57,-10],[.94,1,0],[1,1,0]
+]
+export function bitePose(u:number){
+ let i=1
+ while(i<biteKeys.length-1&&u>biteKeys[i][0])i++
+ const a=biteKeys[i-1],b=biteKeys[i],f=Math.max(0,Math.min(1,(u-a[0])/(b[0]-a[0])))
+ return [a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]
+}

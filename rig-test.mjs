@@ -65,3 +65,12 @@ for(let level=0;level<4;level++){
 }
 for(const clip of Object.keys(moves))assert(seen.has(clip),clip)
 console.log('8 weighted rigs, 64 timelines, rest vertices, combat dispatch and pause OK')
+
+// The bite must open, clamp exactly at half time, then restore both bones.
+const bite=JSON.parse(read('assets/resources/rigs/unit0.json')).animations.skill.bones
+assert(bite.head.scale.some(k=>k.x>2&&k.x===k.y))
+assert(bite.jaw.rotate.some(k=>k.time<.32&&k.angle<0))
+assert(bite.jaw.rotate.some(k=>k.time===.32&&k.angle>0))
+assert.equal(bite.jaw.rotate.at(-1).angle,0)
+assert.equal(bite.head.scale.at(-1).x,1)
+assert.equal(bite.head.translate.at(-1).x,0)

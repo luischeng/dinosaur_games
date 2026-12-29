@@ -42,6 +42,19 @@ function motion(id       ,clip       ,clock       ){
  return pose
 }
 
+// Normalized timing shared by the WeChat cutout and Spine bone timelines.
+// Lower jaw angles are clockwise in image space. Close once, at the damage frame.
+const biteKeys=[
+ [0,1,0],[.12,1.12,0],[.32,2.12,8],[.43,2.22,10],
+ [.5,2.22,-31],[.59,2.16,-31],[.76,1.57,-10],[.94,1,0],[1,1,0]
+]
+function bitePose(u       ){
+ let i=1
+ while(i<biteKeys.length-1&&u>biteKeys[i][0])i++
+ const a=biteKeys[i-1],b=biteKeys[i],f=Math.max(0,Math.min(1,(u-a[0])/(b[0]-a[0])))
+ return [a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]
+}
+
                                                                                                              
                                                                                                                                                                                                                                                                                                                                                                                      
                                                            
@@ -1048,7 +1061,7 @@ function createTrail(g    , read                   , write                      
    if(delay>1e-6||dodge>=1.5)return
    if(Math.abs(enemy[target].x-px)>=180){msg('按方向键靠近目标');return}
    delay=1;swipe=.46;aim=enemy[target].x
-   damage(power())
+   damage(power(),false,s.lead===0?.14:0)
  }
  function act(k       ){
    if(skill>0||ending>0||paused||confirming||s.step!=='fight')return
@@ -1098,6 +1111,7 @@ function createTrail(g    , read                   , write                      
        hp=Math.min(health(),hp+buddy().stats[3]*3)
        damage(0,false,0,true)
      }
+     if(!skill&&s.lead===0)strike=0
      if(!skill&&ending>0){ending=0;victory()}
      return
    }
@@ -1202,7 +1216,27 @@ function createTrail(g    , read                   , write                      
    g.rotate(-lean*rad)
    g.translate(-width*.5,-h*.62)
    const torso=()=>g.drawImage(im,0,0,im.width,im.height*pivot,0,0,width,h*pivot)
-   if(clip==='skill'&&id===s.lead&&(id===3||id===1)){
+   if(id===0&&clip==='skill'){
+     // Cut along the scarf and the dark inside of the original mouth.
+     // Draw the jaw first so the upper lip occludes it as the bite closes.
+     const [scale,angle]=bitePose(clock/.64)
+     function cutout(points         ){
+       g.beginPath();g.moveTo(points[0]*k,points[1]*k)
+       for(let i=2;i<points.length;i+=2)g.lineTo(points[i]*k,points[i+1]*k)
+       g.closePath();g.save();g.clip();torso();g.restore()
+     }
+     const seam=[176,0,176,74,187,84,214,99,228,95,232,111,320,111]
+     cutout([...seam,320,185,0,185,0,0])
+     g.save();g.translate(196*k,88*k);g.scale(scale,scale);g.translate(-196*k,-88*k)
+     // Overlap the cheek and hinge during closure.
+     if(angle<0)dot(237*k,78*k,18*k,17*k,'#fee6b1')
+     const mouth=[241,58,253,66,269,76,279,78,320,78]
+     g.save();g.translate(241*k,58*k);g.rotate(angle*rad);g.translate(-241*k,-58*k)
+     cutout([...mouth,320,111,234,111,234,81])
+     g.restore()
+     cutout([...seam.slice(0,10),235,99,235,80,...mouth,320,0])
+     g.restore()
+   }else if(clip==='skill'&&id===s.lead&&(id===3||id===1)){
      // Split the tail at the hip, keeping the original club and markings.
      const u=clock/.64, hammer=id===3
      const swing=ease((u-.23)/.21), settle=ease((u-.44)/.35)
@@ -1249,15 +1283,7 @@ function createTrail(g    , read                   , write                      
      g.strokeStyle=glow;g.lineWidth=13;g.stroke()
      g.strokeStyle=cream;g.lineWidth=4;g.stroke()
    }
-   if(id===0){
-     const gap=8+Math.abs(.36-u)*116
-     for(const sign of [-1,1]){
-       for(let j=-2;j<=2;j++){
-         const a=cx+j*28,b=cy+sign*(gap+26-j*j*4)
-         poly(cream,[a-14,b,a+13,b,a-2,b-sign*29],3)
-       }
-     }
-   }else if(id===1){
+   if(id===1){
      g.translate(x+105,y-54);g.scale(1,.31)
      for(let j=0;j<3;j++)arc(0,0,98+j*34+u*130,u*5+j,u*5+j+4)
    }else if(id===2){
@@ -1266,7 +1292,7 @@ function createTrail(g    , read                   , write                      
      arc(cx,cy,35+38*f,-2+i*1.8,-1.8+i*1.8+4*f)
      burst(cx-22,cy+[-16,28,0][i],42*sin(f*Math.PI),gold)
      txt(['角顶','腿踢','尾抽'][i],cx-4,255,24,cream,5)
-   }else{
+   }else if(id===3){
      for(let i=-5;i<=5;i++){
        const f=ease((u-.22-Math.abs(i)*.018)/.23)
        const ax=x+i*14,ay=y-82-Math.abs(i)*2
@@ -1311,6 +1337,7 @@ function createTrail(g    , read                   , write                      
    if(ear)dot(42,-42,17,18,'#f34939',4)
    if(long)box(12,-143,34,103,c,17,4)
    g.translate(0,long?-58:0)
+   if(id===0&&skill&&s.step==='fight'){const [scale]=bitePose(phase());g.translate(20,-66);g.scale(scale,scale);g.translate(-20,66)}
    if(ear)for(const a of [7,35])dot(a,-129,13,38,c,4,-.3)
    if(id===2)dot(13,-88,32,44,'#eb6748',4)
    box(6,-116,80,66,c,25,4)
@@ -1536,16 +1563,20 @@ function createTrail(g    , read                   , write                      
    const base=Math.max(88,px-34), start=lead===2?origin-34+(base-origin+34)*ease(u/.44):base
    const v=1-evade/.95, back=ease(v/.24)*(1-ease((v-.55)/.45))
    const hopBack=sin(Math.PI*Math.min(1,v/.5))
-   const rest=base+(strike>0?25*sin(strike/.22*Math.PI):0)
-   const x=active?start+(aim-[113,108,85,102][lead]-start)*reach-16*sin(Math.PI*Math.min(1,u/.16))
-                 :rest-Math.min(116,rest-58)*back
-   const y=377-(jump>0?108*sin(jump*Math.PI/.68):0)-(active?(lead===3?128*sin(Math.PI*u):lead===2?Math.abs(sin(u*3*Math.PI))*50:32*sin(Math.PI*Math.min(1,u/.44))):51*hopBack)
    const swing=1-swipe/.46
+   const pounce=!active&&lead===0&&swipe>0&&evade<=0
+     ?ease(swing/.36)*(1-ease((swing-.46)/.54)):0
+   const rest=base+(strike>0&&lead!==0?25*sin(strike/.22*Math.PI):0)
+   const biteReach=rank()===4?145:108
+   const x=active?start+(aim-[biteReach,108,85,102][lead]-start)*reach-16*sin(Math.PI*Math.min(1,u/.16))
+                 :rest+(aim-29-rest)*pounce-Math.min(116,rest-58)*back
+
+   const y=377-45*sin(pounce*Math.PI)-9*pounce-(jump>0?108*sin(jump*Math.PI/.68):0)-(active?(lead===3?128*sin(Math.PI*u):lead===2?Math.abs(sin(u*3*Math.PI))*50:32*sin(Math.PI*Math.min(1,u/.44))):51*hopBack)
    const turnScale=active&&lead===1?Math.cos(u*6*Math.PI):
      active&&lead===2?1-2*ease((u-.53)/.12)+2*ease((u-.76)/.14):
      spin?1-2*ease(u/.22)+2*ease((u-.72)/.28):
      swipe&&(lead===1||lead===3)?1-2*ease(swing/.2)+2*ease((swing-.7)/.3):1
-   const tilt=active?(lead===2?.4*sin(u*6*Math.PI):[.26,-.15,-.22,.18][lead])*reach:-.42*hopBack+.14*back
+   const tilt=active?(lead===2?.4*sin(u*6*Math.PI):[.155,-.15,-.22,.18][lead])*reach:-.42*hopBack+.23*pounce+.14*back
    dot(x,383,70,10,'#14334355')
    if((evade>0&&!active)||(active&&lead===2)){
      const dir=active?-1:1
@@ -1559,7 +1590,7 @@ function createTrail(g    , read                   , write                      
    layer.save();layer.translate(x,y);layer.rotate(tilt)
    layer.scale(Math.sign(turnScale||1)*(.62+.38*Math.abs(turnScale)),1-(active?0:.14*back))
    layer.translate(-x,-y)
-   dragon(lead,x,y,.91*(1+.54*zoom-.34*crushZoom))
+   dragon(lead,x,y,.91*(1+(lead===0?.06:.54)*zoom-.34*crushZoom))
    layer.restore()
    if(boss()&&!active&&!crushing&&warn){
      const hand=enemy[0].x-30-(enemy[0].x-30-px)*ease(hop)
@@ -1570,23 +1601,24 @@ function createTrail(g    , read                   , write                      
    technique(x,y)
    if(swipe&&!active){
      const f=sin(swing*Math.PI)
-     if(lead===0||lead===2)poly(cream,[x+45,y-58,x+82+42*f,y-68,x+52,y-44],2)
+     if(lead===2)poly(cream,[x+45,y-58,x+82+42*f,y-68,x+52,y-44],2)
      txt(basic[lead],x,y-143,20,gold,5)
    }
    if(warn&&!active)txt('闪避！',px,397,22,cream,4)
    for(const a of sparks){
      if(a.age<0)continue
-     const u=a.age/.57,big=a.points>12
+     const u=a.age/.57,big=a.points>12,bite=active&&lead===0
      g.save();g.globalAlpha=1-u*u
+     if(bite)g.translate(27,26)
      if(u<.48){
-       burst(a.x,a.y,(big?52:35)*(1-u),big?'#ff9420':gold)
-       burst(a.x,a.y,(big?33:20)*(1-u),'#fffcec')
+       burst(a.x,a.y,(bite?15:big?52:35)*(1-u),big?'#ff9420':gold)
+       burst(a.x,a.y,(bite?8:big?33:20)*(1-u),'#fffcec')
      }
      for(let j=0;j<9;j++){
        const r=(big?148:82)*u
        dot(a.x+Math.cos(j*7)*r,a.y+sin(j*7)*r+u*u*28,6,3,j%2?cream:gold,0,j*7)
      }
-     txt('−'+a.points,a.x+48*u,a.y-20-61*u,big?40:28,big?gold:cream,5)
+     txt('−'+a.points,a.x+48*u,a.y-(bite?120:20)-61*u,big?40:28,big?gold:cream,5)
      g.restore()
    }
    if(support>6){
@@ -2000,7 +2032,7 @@ function createTrail(g    , read                   , write                      
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('铁门仓库 12',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('霸王龙扑咬 13',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l&&!homePages.includes(p))btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)
