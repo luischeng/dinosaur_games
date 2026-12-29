@@ -140,11 +140,13 @@ function createTrail(g    , read                   , write                      
    if(item?.id===id)item.accept(x,y)
  }
  function release(id        ){
+   if(id===undefined||guideTouch?.id===id)guideTouch=undefined
    if(id===undefined||drag?.id===id)drag=undefined
    if(id!==undefined&&held?.id!==id)return
    held=undefined;walking=false;move=0
  }
  function slide(x       ,y       ,id=0){
+   if(guideTouch?.id===id){scrollGuide(guideTouch.y-y);guideTouch.y=y;return}
    if(drag?.id===id){drag.x=x;drag.y=y}
    if(held&&held.id===id&&(Math.abs(x-held.x)>held.w/2||Math.abs(y-held.y)>held.h/2))release(id)
  }
@@ -929,34 +931,92 @@ function createTrail(g    , read                   , write                      
    }
    dot(x+5,y-17,9,4,'#65c982',2,-.6)
  }
- let guidePage=-1
- const guidePages=[
-   ['一封来自恐龙国的信','破壳节快到了，机械兵却偷偷运走了恐龙蛋！','孵出你的第一只小恐龙，和它一起去救伙伴。','回到营地，点选出战伙伴，再点下方的关卡出发。','从破壳广场出发，把小家伙们送回家吧！'],
-   ['跑起来，追上鼠龙大盗','森林小道上按住前进，松手就停。靠近倒木时跳跃。','红灯停，绿灯行。走廊里看见机械拳预警就闪避。','追鼠龙大盗时，等指针进入绿色区域再点冲刺。','追运输车时跳过地雷，追上后能拿到生命补给。'],
-   ['怎么打败机械兵','第一关靠近敌人再点普攻，每隔一秒能打一次。','看见红色预警就闪避，别让机械拳打中你。','每场战斗只能放一次大招，第一关能打掉三成血。','第二关起伙伴会自动普攻，点敌人可以切换目标。'],
-   ['爬出陷阱，找回恐龙蛋','把五根木头拖进营火圈，点火，把玉米和南瓜拖进锅。','看中文和首字母拼单词，拼对五个就能爬出井口。','拼错不掉下去，也不扣币。放对的字母会留下。','用钥匙开仓库门。打赢后，把三颗蛋拖进背包再打开地图。'],
-   ['和伙伴一起长大','点食物下面的数量喂食。每攒满 150 点经验进一阶。','摸摸头能增加亲密度，去训练场可以练习本领。','去果园免费采集，或用恐龙币在商店购买食物和药水。','打输了就回农场免费补满血，再继续挑战。']
+ let guidePage=-1,guideOffset=0
+ let guideTouch                               
+ const guideTabs=['游戏简介','基础操作','战斗说明','闯关指南','伙伴养成']
+                                     
+ const foodPairs=['苹果 / 小鸡肉','香蕉 / 烤牛排','混合果 / 肉食大餐','叶子 / 肉皮']
+ const guidePages             =[
+   [
+     ['egg','一封来自恐龙国的信','破壳节快到了！机械兵偷走了恐龙蛋，小恐龙们正等你来帮忙。'],
+     ['hero','孵出第一只伙伴','轻敲恐龙蛋，认识你的伙伴。回营地点选它，再选破壳广场出发。'],
+     ['map','送恐龙蛋回家','从破壳广场到豆豆农场，再穿过荒野公路，赶往悬崖吊桥。']
+   ],[
+     ['map','前进和跳跃','按住前进，松手就停。靠近倒木时点跳跃。红灯停，绿灯行。'],
+     ['skill','闪避和冲刺','红圈亮起时点闪避。追鼠龙大盗时，等指针进入绿色区域再冲刺。'],
+     ['egg','拖动物品','按住物品，拖到目标上再松手。试试把恐龙蛋拖进背包！']
+   ],[
+     ['skill','第一关  ·  靠近再出招','基础生命 100。普攻每次打掉 5 点，间隔 1 秒。每场大招限用一次。'],
+     ['skill','大招和闪避','大招打掉敌人生命上限的 30%。看准红色预警闪避，可以躲开伤害。'],
+     ...[3,0,1,2].map((id)         =>[String(id),names[id]+'   ·   普攻 '+basic[id]+'   /   大招 '+tricks[id],
+       ['全身扑向敌人。放大招时头部变大，一口咬下！','挥尾抽打。放大招时快速旋转，用长尾扫击敌人。','低头用角撞击。放大招时连续角顶、腿踢、尾抽。','甩动尾锤。放大招时跃起，把背部尖刺射向敌人。'][id]]),
+     ['skill','小机器人  ·  当心碾压','首领基础生命 100。机械拳每秒一击，伤害 5 点。碾压一次打掉 20 点。'],
+     ['hero','第二关起  ·  伙伴自动普攻','点敌人切换目标。大招打掉目标约三分之一的生命上限，还能叫伙伴支援。']
+   ],[
+     ['map','01   森林小道    ·    最多 7 枚','跳过 4 根倒木，穿过 3 个红绿灯。每处首次成功得 1 枚，到路口过关。'],
+     ['skill','02   机械走廊    ·    最多 8 枚','自动前进时躲开 8 只机械拳。每拳首次躲过得 1 枚，走到基地就过关。'],
+     ['hero','03   机甲兵团    ·    20 + 50 枚','先打败哨兵，再击退增援。战败后回农场治疗，从哨兵开始再战。'],
+     ['egg','04   抓住小偷    ·    50 枚','12 秒内成功冲刺 5 次，抓住鼠龙大盗。追丢了就回到机甲兵团。'],
+     ['coin','05   追赶运输车    ·    100 枚','跳过 10 枚地雷，追上车后生命升至 130。击败护车小兵才能继续。'],
+     ['fruit','06   陷阱求生    ·    无额外奖励','把 5 根木头拖到营火圈，点火。将玉米和南瓜拖进锅里，喝汤后爬绳。'],
+     ['map','井底爬绳    ·    拼对 5 个单词','看中文和首字母，把字母拖进空格。每拼对一个爬一格，拼错不掉落、不扣币。'],
+     ['skill','07   决战小机器人    ·    100 枚','走到铁门前，拿钥匙开门。走到仓库深处打败首领。战败后从陷阱前重试。'],
+     ['egg','营救成功    ·    解锁豆豆农场','找到机器上的 3 颗蛋，逐一拖进背包。看到营救成功后，打开地图。']
+   ],[
+     ['hero','喂食和进阶','点食物下方的数量喂食。每满 150 经验进一阶，多余经验保留，最高五阶。'],
+     ['fruit','伙伴吃什么？','甲龙、梁龙、原角龙吃植物，霸王龙吃肉。可以去果园免费采集。'],
+     ...[3,0,1,2].map((i)         =>['fruit',foodPairs[i],prices[i]+' 枚恐龙币   ·   每份增加 '+nutrition[i]+' 经验']),
+     ['skill','摸摸头和训练','摸摸头增加亲密度。去训练场练习木桩、跳跃、闪避和绝招。'],
+     ['coin','恐龙币和任务','闯关赚取恐龙币，奖励只发一次。打开商店的任务账本，查看收入和支出。'],
+     ['coin','恢复药水    ·    '+prices[4]+' 枚','战斗中用一瓶恢复 80 点生命，不超过上限。战败后可回农场免费补满血。'],
+     ['coin','攻击和防御强化','花 '+prices[5]+' 枚让当前伙伴普攻伤害加 1，花 '+prices[6]+' 枚让每次受到的伤害减 1。'],
+     ['coin','先发制人    ·    '+prices[7]+' 枚','购买后永久生效，第一关首领开战时生命从 100 降到 90。']
+   ]
  ]
- function showGuide(page       ){guidePage=page;buttons=[];release()}
+ const guideMax=()=>Math.max(0,guidePages[guidePage].length-3)*102
+ function scrollGuide(dy       ){guideOffset=Math.max(0,Math.min(guideMax(),guideOffset+dy))}
+ function showGuide(page       ){guidePage=page;guideOffset=0;buttons=[];release()}
+ function guideIcon(icon       ,y       ){
+   const x=123
+   dot(x,y,32,32,'#d9ebd2')
+   const id=icon==='hero'?s.lead:Number(icon),im=art['unit'+id]
+   if(im)g.drawImage(im,x-32,y-22,64,44)
+   else if(icon==='coin')coin(x,y)
+   else if(icon==='fruit')fruitIcon(x,y+3,0)
+   else if(icon==='skill')burst(x,y,23,'#ed9142')
+   else if(icon==='map'){
+     box(x-21,y-17,42,34,cream,5,2)
+     for(let i=0;i<5;i++)dot(x-14+i*7,y+8*sin(i*1.3),3,3,'#a44d28')
+   }else egg(x,y,.51,colors[id]||'#24b798')
+ }
  function drawGuide(){
    buttons=[]
-   const [heading,...lines]=guidePages[guidePage]
    box(0,0,960,540,'#071925cf')
-   box(66,39,828,462,ink,30,4)
-   box(82,54,796,432,'#fff2cf',22)
-   box(109,76,134,44,'#216356',20)
-   txt('游戏说明',176,98,22,cream)
-   txt(heading,480,99,28,ink)
-   btn('关闭',799,99,103,()=>showGuide(-1),'#ffc27a',48)
-   lines.forEach((line,i)=>{
-     const y=178+60*i
-     dot(132,y,7,7,'#228278')
-     txt(line,493,y,23,ink)
+   box(43,28,874,484,ink,30,4)
+   box(57,111,846,386,'#fff2cf',22)
+   guideTabs.forEach((name,i)=>btn(name,130+i*146,71,136,()=>showGuide(i),i===guidePage?gold:'#bfeadd',54))
+   btn('关闭',848,71,96,()=>showGuide(-1),cream,54)
+   g.save();g.beginPath();g.rect(66,121,816,306);g.clip()
+   guidePages[guidePage].forEach(([icon,title,body],i)=>{
+     const y=172+i*102-guideOffset
+     if(y<70||y>478)return
+     box(73,y-47,795,94,'#fffaf0',15)
+     guideIcon(icon,y)
+     g.save();g.textAlign='left';g.textBaseline='middle'
+     g.fillStyle='#196051';g.font='bold 24px sans-serif';g.fillText(title,172,y-22,680)
+     g.fillStyle=ink;g.font='bold 21px sans-serif';g.fillText(body,172,y+17,680)
+     g.restore()
    })
-   if(guidePage>0)btn('上一页',214,438,158,()=>showGuide(guidePage-1),'#9fdfca',56)
-   txt((guidePage+1)+' / '+guidePages.length,480,438,23,ink)
-   const last=guidePage===guidePages.length-1
-   btn(last?'知道了':'下一页',746,438,158,()=>showGuide(last?-1:guidePage+1),gold,56)
+   g.restore()
+   const limit=guideMax()
+   if(limit){
+     const thumb=306*306/(306+limit)
+     box(877,121,9,306,'#dfcda6',4)
+     box(877,121+(306-thumb)*guideOffset/limit,9,thumb,'#217867',4)
+     if(guideOffset>0)btn('向上',154,459,132,()=>scrollGuide(-306),'#bfeadd',46)
+     if(guideOffset<limit)btn('向下',806,459,132,()=>scrollGuide(306),'#bfeadd',46)
+   }
+   txt(limit?'上下滑动查看  ·  '+guideTabs[guidePage]:'点上方分类，查看其他说明',480,460,20,ink)
  }
  function homeScene(){
    const p=s.step,b=buddy(),id=s.lead,n=rank()
@@ -2130,7 +2190,7 @@ function createTrail(g    , read                   , write                      
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('游戏说明 15',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('分类说明 16',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l&&!homePages.includes(p))btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)
@@ -2178,6 +2238,9 @@ function createTrail(g    , read                   , write                      
  if(s.step==='fight')start()
  return {tick,draw,pause,show:()=>{music();readPage()},act,release,slide,drop,press(x       ,y       ,id=0){
    if(!unlocked){unlocked=true;music();readPage()}
+   if(guidePage>=0&&x>=57&&x<=903&&y>=112&&y<=428){
+     guideTouch??={id,y};return
+   }
    const b=buttons.slice().reverse().find(([a,d,w,h])=>Math.abs(x-a)<=w/2&&Math.abs(y-d)<=h/2)
    if(b){
      if(s.step!=='fight'&&s.step!=='letter2'&&x<810)sound('tap')

@@ -23,15 +23,20 @@ for(let lead=0;lead<4;lead++){
   boot();attempt();assert.equal(state().step,'lost')
   tap(480,463);tap(480,463);tap(619,464);home()
   const initial=data
-  labels.clear();tap(72,62);assert(labels.has('1 / 5'))
-  tap(490,383);tap(314,62);tap(173,62);assert.equal(data,initial)
-  for(let page=2;page<=5;page++){
-    labels.clear();tap(746,438);assert(labels.has(page+' / 5'))
+  labels.clear();tap(72,62)
+  for(const name of ['游戏简介','基础操作','战斗说明','闯关指南','伙伴养成'])assert(labels.has(name))
+  tap(490,383);tap(173,62);assert.equal(data,initial)
+  tap(422,71);tap(806,459);assert([...labels].some(v=>String(v).includes('利齿暴击')))
+  tap(568,71);labels.clear()
+  game.press(440,400,7);game.slide(440,130,8);game.draw()
+  assert([...labels].some(v=>String(v).includes('森林小道')))
+  for(let i=0;i<3;i++){
+    game.press(440,400,7);game.slide(440,115,7);game.release(7)
   }
-  labels.clear();tap(214,438);assert(labels.has('4 / 5'))
-  tap(799,99);assert.equal(data,initial)
-  tap(72,62);for(let j=0;j<5;j++)tap(746,438)
-  assert.equal(data,initial)
+  labels.clear();game.draw()
+  assert([...labels].some(v=>String(v).includes('解锁豆豆农场')))
+  labels.clear();tap(714,71);assert(labels.has('喂食和进阶'))
+  tap(848,71);assert.equal(data,initial)
   tap(142,422);tap(280,236);tap(360,236)
   boot();assert.equal(state().buddies[lead].nick,'小豆')
   tap(509,483)
