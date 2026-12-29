@@ -85,7 +85,7 @@ function createTrail(g    , read                   , write                      
    if(['gate','egg','knock','born'].includes(p)&&s.level===0)return audio('moons')
    audio(p==='fight'||p==='pursuit'?'battle':'valley')
  }
- const cues                      ={grove:'motor',escape:'motor',stand:'crash',letterTag:'paper',road:'hatch',seal:'climb',opening:'paper',letter1:'paper',letter2:'paper',won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
+ const cues                      ={grove:'motor',escape:'hatch',stash:'rattle',cafe:'birds',theft:'warn',stand:'crash',letterTag:'paper',road:'hatch',seal:'climb',opening:'paper',letter1:'paper',letter2:'paper',won:'win',lost:'lost',born:'hatch',knock:'hit',lower:'motor',raising:'motor',crane:'win',choose:'hatch'}
  let aim=0
  let sparks                                                    =[]
  let replay               
@@ -121,7 +121,8 @@ function createTrail(g    , read                   , write                      
  }
  // The square checkpoint survives a camp visit, including a detour to another level.
  const warehouse=['keyReady','openingDoor','inside','charge','rescued']
- const scenes=[...warehouse,'grove','trail','entry','hall','ambush','reinforce','escape','chase','missed','caught','pursuit','supply','approach','gateWalk','tumble','pit','flame','cook','clamber','stand','unlock','letterTag','road']
+ const lunch=['escape','stash','cafe','meal','returnBag','theft']
+ const scenes=[...warehouse,...lunch,'grove','trail','entry','hall','ambush','reinforce','chase','missed','caught','pursuit','supply','approach','gateWalk','tumble','pit','flame','cook','clamber','stand','unlock','letterTag','road']
  const inSquare=()=>s.level===0&&scenes.includes(s.step)
  const onPath=()=>s.step==='trail'||s.step==='hall'||s.step==='pursuit'
  const boss=()=>s.level===0&&s.square==='chief'
@@ -386,6 +387,104 @@ function createTrail(g    , read                   , write                      
  }
  const survival=['approach','tumble','pit','flame','cook','clamber']
  let sprint=0,boost=0,ingredients=0,rope=0,height=0
+ function satchel(x       ,y       ,k       ,open=false){
+   g.save();g.translate(x,y);g.scale(k,k)
+   box(-22,-57,44,29,'#a75b33',12,4)
+   box(-12,-50,24,16,ink,6)
+   box(-49,-39,98,88,'#9c4c2d',21,4)
+   box(-40,-31,80,74,'#d88136',16,3)
+   box(-32,5,64,34,'#f3a947',10,3)
+   if(open)dot(0,-30,40,13,ink,3)
+   else{
+     box(-45,-38,90,42,'#ffbd56',14,3)
+     box(-10,-14,20,26,'#8e432b',5,2)
+     box(-6,-5,12,10,gold,3,2)
+   }
+   dot(0,24,8,6,ink)
+   for(let j=-1;j<=1;j++)dot(j*8,15+Math.abs(j)*2,3,4,ink,0,j*.5)
+   g.restore()
+ }
+ function lunchScene(){
+   const p=s.step
+   const banner=(a       ,b       )=>{
+     box(52,40,744,100,ink,24)
+     txt(a,424,72,26,gold);txt(b,424,111,21)
+   }
+   if(p==='escape'||p==='stash'){
+     const happy=p==='escape'
+     dragon(s.lead,203,380-(happy?32*Math.abs(sin(time*6)):0),1.18)
+     if(happy){
+       for(let i=0;i<3;i++)txt('♥',161+i*46,222+12*sin(time*5+i),27,'#ff8c89',3)
+       banner('抢回来啦！蛋壳还是暖的！','听，是小家伙在敲蛋壳。把它轻轻放进背包吧。')
+       satchel(653,323,1.42,true)
+       draggable('savedEgg',396,319,(x,y)=>egg(x,y,1.14),(x,y)=>{
+         if(Math.abs(x-653)<100&&Math.abs(y-315)<100)chapter('stash')
+       })
+       txt('把恐龙蛋拖进背包',480,465,25,cream,5)
+     }else{
+       banner('咕噜噜……是谁在打鼓？','原来是我的肚子！旁边的好吃餐厅飘来了香味。')
+       box(733,207,21,173,'#77533b',4,3)
+       box(709,217,177,66,'#a06539',9,3);txt('好吃餐厅',797,250,24,cream,3)
+       dot(790,386,95,23,'#ffdd7599',3)
+       txt('放这里',794,332+sin(t*5)*5,23,gold,4)
+       draggable('savedBag',460,319,(x,y)=>satchel(x,y,1.18),(x,y)=>{
+         if(x>=685&&x<=910&&y>=275&&y<=427)chapter('cafe')
+       })
+       txt('把背包拖到右边的墙角',480,465,25,cream,5)
+     }
+     return
+   }
+   const eating=p==='meal',returning=p==='returnBag',theft=p==='theft'
+   const walk=ease(time/1.45)
+   box(72,182,650,207,'#e7a35a',8,4)
+   for(let i=0;i<3;i++){
+     box(98+i*204,219,169,143,'#603e35',12,4)
+     box(108+i*204,230,149,121,'#ffd782',9)
+   }
+   for(let i=0;i<14;i++)box(58+48*i,164,49,53,i%2?'#ffefcb':'#cb4a38',12,2)
+   box(270,149,258,63,'#773728',16,4);txt('好吃餐厅',399,180,31,gold)
+   box(710,205,23,185,'#835039',5,3)
+   if(theft)mouse(756+39*ease(time/1.4),384)
+   else{
+     if(returning){
+       // Peek out behind the bag before the thief lifts it.
+       const peek=ease((time-.15)/1.12)
+       g.save();g.beginPath();g.rect(650,315,104,38);g.clip()
+       const im=art.prop0
+       if(im)g.drawImage(im,770-109*peek,250+sin(time*12)*4,190,134)
+       else dot(810-85*peek,338,52,7,'#a276d9',2,.25)
+       g.restore()
+     }
+     satchel(790,344,.83)
+   }
+   if(p==='cafe'){
+     banner('背包放好了！','蛋宝宝，乖乖等我回来哦！')
+     dragon(s.lead,516,384)
+     btn('去好吃餐厅吃饭',480,465,275,()=>chapter('meal'))
+   }else if(eating){
+     const bites=Math.min(3,Math.floor(time/.72))
+     banner('好吃餐厅  ·  今日招待','“辛苦啦，救蛋小英雄！这顿饭我请！”')
+     dragon(s.lead,269+38*walk,370+9*sin(time*8),1.06)
+     box(311,335,305,52,'#914928',8,4)
+     box(296,321,337,22,'#dfa263',7,4)
+     dot(467,315,102,13,cream,3)
+     for(let i=bites;i<3;i++){
+       const f=i===bites?ease((time%.72)/.68):0
+       const x=(417+i*50)*(1-f)+367*f,y=296-33*sin(f*Math.PI)-6*f
+       if(s.lead===0){dot(x,y,22,14,'#994623',3,-.4);dot(x+6,y-3,8,5,'#ffdb9b')}
+       else fruitIcon(x,y,i%2)
+     }
+     if(bites===3)btn('吃饱了，去拿包',480,465,275,()=>chapter('returnBag'))
+   }else{
+     dragon(s.lead,returning?306+226*walk:532,379-(returning?Math.abs(sin(time*12))*7:0))
+     if(returning)banner('吃饱啦，出发！',walk<.4?'回去拿背包喽！':'咦？墙角怎么有一条紫色的尾巴？')
+     else{
+       txt('！',561,228,46,gold,5)
+       banner('站住！那是我的背包！','鼠龙大盗要溜了！12 秒内看准绿色区域，成功冲刺 5 次。')
+       btn('追上鼠龙大盗',480,465,280,()=>chapter('chase'))
+     }
+   }
+ }
  function mouse(x       ,y       ){
    const im=art['prop'+(Math.floor(t*8)%2)]
    dot(x,y,75,10,'#10273566')
@@ -395,8 +494,9 @@ function createTrail(g    , read                   , write                      
      dot(x-23,foot-43,53,29,'#a276d9',3)
      dot(x+5,foot-84,33,29,'#b282e6',3)
      dot(x-21,foot-106,20,21,'#df9edd',3)
-     dot(x+18,foot-90,5,8,ink);egg(x+32,foot-38,.73)
+     dot(x+18,foot-90,5,8,ink)
    }
+   satchel(x+32,foot-47,.56)
  }
  function chaseTick(dt       ){
    const old=time-dt
@@ -689,7 +789,8 @@ function createTrail(g    , read                   , write                      
  }
  function squareScene(){
    const p=s.step
-   if(p==='chase')chaseScene()
+   if(lunch.includes(p))lunchScene()
+   else if(p==='chase')chaseScene()
    else if(survival.includes(p))pitScene()
    else if(p==='hall')hallScene()
    else if(onPath())pathScene()
@@ -715,15 +816,12 @@ function createTrail(g    , read                   , write                      
      }else if(p==='reinforce'){
        egg(833,319,1.2);dragon(s.lead,175,378);robot(513,375,false,false,true);robot(687,375,false,false,true)
        say('机甲兵团  ·  增援','“一号倒下了！快，堵住基地出口！”','两名机械兵赶来增援。点选一个目标，集中攻击！','突破包围','guards')
-     }else if(p==='escape'){
-       dragon(s.lead,241,376);mouse(526+185*ease(time/1.6),373)
-       say('抓住小偷','刚抢回来的蛋，被鼠龙大盗抱走了！','12 秒内看准绿色区域，成功冲刺 5 次。','追上鼠龙大盗','chase')
      }else if(p==='missed'){
        dragon(s.lead,194,377);mouse(807,372)
-       say('鼠龙大盗钻进了基地','“吱！”它把蛋交还给了机甲兵团。','再去夺回这颗蛋。已到手的恐龙币会保留。','重新挑战机甲兵团','scout')
+       say('鼠龙大盗钻进了基地','“吱！”它把装着蛋的背包交给了机甲兵团。','再去夺回这颗蛋。已到手的恐龙币会保留。','重新挑战机甲兵团','scout')
      }else if(p==='caught'){
-       dragon(s.lead,200,375);egg(381,327,1.05);wagon(711+80*ease(time/2),370)
-       say('抓到鼠龙大盗了  ·  首次奖励 50 枚','蛋回来了！旁边的绿色运输车上还有三颗蛋！','跳过车尾投下的十枚地雷，追上运输车。','追上运蛋车','pursuit')
+       dragon(s.lead,200,375);satchel(381,331,1);wagon(711+80*ease(time/2),370)
+       say('抓到鼠龙大盗了  ·  首次奖励 50 枚','背包抢回来了，蛋也没事！绿车上还有三颗蛋！','跳过车尾投下的十枚地雷，追上运输车。','追上运蛋车','pursuit')
      }else if(p==='supply'){
        wagon(754,353);dragon(s.lead,217,373);robot(495,365,false,false,true)
        say('追上运输车  ·  车尾补给箱','咔嗒！补给到手。生命 100 → 130，持续到本关结束。','护车小兵挡住了去路。它的生命仍是 100。','迎战护车小兵','escort')
@@ -803,7 +901,7 @@ function createTrail(g    , read                   , write                      
    const q=s.square||''
    if(s.cleared||['unlock','rescued','letterTag','road'].includes(q))return 5
    if(warehouse.includes(q)||survival.includes(q)||['supply','escort','approach','gateWalk','stand','chief'].includes(q))return 4
-   if(['escape','chase','missed','caught','pursuit'].includes(q))return 3
+   if([...lunch,'chase','missed','caught','pursuit'].includes(q))return 3
    if(['reinforce','guards'].includes(q))return 2
    return s.team.length?1:0
  }
@@ -956,7 +1054,8 @@ function createTrail(g    , read                   , write                      
      ['map','01   森林小道    ·    最多 7 枚','跳过 4 根倒木，穿过 3 个红绿灯。每处首次成功得 1 枚，到路口过关。'],
      ['skill','02   机械走廊    ·    最多 8 枚','自动前进时躲开 8 只机械拳。每拳首次躲过得 1 枚，走到基地就过关。'],
      ['hero','03   机甲兵团    ·    20 + 50 枚','先打败哨兵，再击退增援。战败后回农场治疗，从哨兵开始再战。'],
-     ['egg','04   抓住小偷    ·    50 枚','12 秒内成功冲刺 5 次，抓住鼠龙大盗。追丢了就回到机甲兵团。'],
+     ['egg','04   好吃餐厅','把蛋拖进背包，再把包拖到墙角。去好吃餐厅吃饭，回来时小心鼠龙大盗！'],
+     ['egg','抓住小偷    ·    50 枚','12 秒内成功冲刺 5 次，抓住鼠龙大盗。追丢了就回到机甲兵团。'],
      ['coin','05   追赶运输车    ·    100 枚','跳过 10 枚地雷，追上车后生命升至 130。击败护车小兵才能继续。'],
      ['fruit','06   陷阱求生    ·    无额外奖励','把 5 根木头拖到营火圈，点火。将玉米和南瓜拖进锅里，喝汤后爬绳。'],
      ['map','井底爬绳    ·    拼对 5 个单词','看中文和首字母，把字母拖进空格。每拼对一个爬一格，拼错不掉落、不扣币。'],
@@ -1240,6 +1339,8 @@ function createTrail(g    , read                   , write                      
    if(s.step==='fall'&&time>=3){climb=0;go('climb')}
    if(s.step==='lower'&&time>=2)go(s.team.length<3?'choose':'lift')
    if(s.step==='raising'&&time>=2)finish()
+   if(s.step==='returnBag'&&time>=1.45){chapter('theft');return}
+   if(s.step==='meal'&&time<2.88&&Math.floor(time/.72)>Math.floor((time-dt)/.72))sound('tap')
    if(s.step==='chase'){chaseTick(dt);return}
    if(s.step==='openingDoor'&&time>=1.36){chapter('inside');return}
    if(s.step==='charge'&&time>=1.65){chapter('stand');return}
@@ -1351,7 +1452,7 @@ function createTrail(g    , read                   , write                      
      else if(cycle<.22&&Math.abs(enemy[turn%enemy.length].x-x)<190){clip='attack';clock=.22-cycle}
    }
    if(hero&&walking&&!onPath()&&inSquare()){clip='run';clock=travel/210}
-   if(s.step==='chase'&&hero){clip='run';clock=time*1.4}
+   if((s.step==='chase'||s.step==='returnBag')&&hero){clip='run';clock=time*1.4}
    if(onPath()&&hero){
      if(air>0){clip='jump';clock=.84-air}
      else if(s.step==='hall'&&roll>0){clip='evade';clock=.86-roll}
@@ -2174,7 +2275,7 @@ function createTrail(g    , read                   , write                      
      txt(l===3?'四关完成！':'第 '+(l+1)+' 关完成！',480,144,36,gold,7)
      next(s.growth?'见证成长':'返回营地',()=>{s.level=Math.min(3,s.cleared);if(s.growth){delete s.growth;go('grow')}else go('camp')})
    }
-   if(['reinforce','escape','caught','stand'].includes(p)||p==='born'&&!l){
+   if(['reinforce','caught','stand'].includes(p)||p==='born'&&!l){
      box(342,184,276,42,ink,18);coin(381,205)
      txt('余额 '+coins()+' 恐龙币',499,205,20,gold)
    }
@@ -2190,7 +2291,7 @@ function createTrail(g    , read                   , write                      
      }
    }
    if(paused){
-     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('分类说明 16',480,202,16,cream)
+     buttons=[];box(0,0,960,540,'#10293ac9');txt('冒险暂停',480,164,40);txt('好吃餐厅 17',480,202,16,cream)
      btn('继续',480,260,236,()=>{paused=false;buttons=[];music()})
      if(!l&&!homePages.includes(p))btn('重玩本关',735,350,190,()=>chapter('grove'),cream)
      btn('回营地',480,350,236,()=>go('camp'),cream)

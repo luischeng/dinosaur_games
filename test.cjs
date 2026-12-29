@@ -97,6 +97,16 @@ for(let id=0;id<4;id++){
    }
    if(!l){
      assert.equal(state().step,'escape');assert.equal(state().milestone,3)
+     function carry(x,y,a,b){game.press(x,y);game.slide(a,b);game.drop(a,b);game.draw()}
+     carry(396,319,220,308);assert.equal(state().step,'escape')
+     carry(396,319,653,315);assert.equal(state().step,'stash')
+     boot();carry(460,319,790,365);assert.equal(state().step,'cafe')
+     tap();assert.equal(state().step,'meal')
+     tap();assert.equal(state().step,'meal')
+     wait(46);tap();assert.equal(state().step,'returnBag')
+     wait(33);assert.equal(state().step,'theft')
+     boot();wait(245);assert.equal(state().step,'theft')
+     assert.equal(state().milestone,3);assert(!state().caught)
      tap();assert.equal(state().step,'chase')
      for(let j=0;j<5;j++){wait(13);tap(774,465);wait(17)}
      assert.equal(state().step,'caught');assert.equal(state().caught,true)
@@ -185,7 +195,7 @@ for(let id=0;id<4;id++){
 }
 
 {
- let data=JSON.stringify({step:'escape',square:'escape',level:0,lead:0,team:[0],xp:[0,0,0,0],cleared:0,milestone:3})
+ let data=JSON.stringify({step:'theft',square:'theft',level:0,lead:0,team:[0],xp:[0,0,0,0],cleared:0,milestone:3})
  const load=()=>create(ctx,()=>data,(_,v)=>data=v)
  const g=load();g.draw();g.press(480,465)
  for(let i=0;i<245;i++)g.tick(.05)
