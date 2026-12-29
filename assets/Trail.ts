@@ -353,7 +353,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    dragon(s.lead,x,375-10*Math.abs(sin(t*12)),1.12)
    mouse(695+time*6,375)
    box(32,29,608,74,ink,20)
-   txt('抓住小鼠龙   '+sprint+'/5     剩余 '+Math.ceil(12-time)+' 秒',336,65,26)
+   txt('抓住鼠龙大盗   '+sprint+'/5     剩余 '+Math.ceil(12-time)+' 秒',336,65,26)
    box(50,415,860,103,'#102a40e8',24)
    txt(boost>0?'冲呀！':flash>0?hint:'指针进绿色时点冲刺',333,445,21)
    box(111,473,448,13,'#8299aa',6);box(227,473,224,13,'#75f1a2',6)
@@ -492,13 +492,13 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
        say('机甲兵团  ·  增援','“一号倒下了！快，堵住基地出口！”','两名机械兵赶来增援。点选一个目标，集中攻击！','突破包围','guards')
      }else if(p==='escape'){
        dragon(s.lead,241,376);mouse(526+185*ease(time/1.6),373)
-       say('抓住小偷','刚抢回来的蛋，被一只小鼠龙抱走了！','12 秒内看准绿色区域，成功冲刺 5 次。','追上小鼠龙','chase')
+       say('抓住小偷','刚抢回来的蛋，被鼠龙大盗抱走了！','12 秒内看准绿色区域，成功冲刺 5 次。','追上鼠龙大盗','chase')
      }else if(p==='missed'){
        dragon(s.lead,194,377);mouse(807,372)
-       say('小鼠龙钻进了基地','“吱！”它把蛋交还给了机甲兵团。','再去夺回这颗蛋。已到手的恐龙币会保留。','重新挑战机甲兵团','scout')
+       say('鼠龙大盗钻进了基地','“吱！”它把蛋交还给了机甲兵团。','再去夺回这颗蛋。已到手的恐龙币会保留。','重新挑战机甲兵团','scout')
      }else if(p==='caught'){
        dragon(s.lead,200,375);egg(381,327,1.05);wagon(711+80*ease(time/2),370)
-       say('抓到小鼠龙了  ·  首次奖励 50 枚','蛋回来了！旁边的绿色运输车上还有三颗蛋！','跳过车尾投下的十枚地雷，追上运输车。','追上运蛋车','pursuit')
+       say('抓到鼠龙大盗了  ·  首次奖励 50 枚','蛋回来了！旁边的绿色运输车上还有三颗蛋！','跳过车尾投下的十枚地雷，追上运输车。','追上运蛋车','pursuit')
      }else if(p==='supply'){
        wagon(754,353);dragon(s.lead,217,373);robot(495,365,false,false,true)
        say('追上运输车  ·  车尾补给箱','咔嗒！补给到手。生命 100 → 130，持续到本关结束。','护车小兵挡住了去路。它的生命仍是 100。','迎战护车小兵','escort')
@@ -617,7 +617,7 @@ export function createTrail(g:any, read:(s:string)=>string, write:(s:string,v:st
    btn('关闭',796,83,119,()=>{market=false;buttons=[]},cream,47)
    ;['食物','药水与强化','任务账本'].forEach((v,i)=>btn(v,235+i*245,149,215,()=>{tab=i;pending=-1;notice=''},tab===i?gold:cream,49))
    if(tab===2){
-     const list=[...tasks];list.splice(3,0,'抓住小鼠龙')
+     const list=[...tasks];list.splice(3,0,'抓住鼠龙大盗')
      list.forEach((v,i)=>{
        const y=205+i*44,k=i>3?i-1:i,done=i===3?s.caught:completed()>k
        txt(v,300,y,21);txt('+'+(i===3?50:rewards[k]),553,y,22,gold)
